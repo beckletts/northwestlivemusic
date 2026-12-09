@@ -49,15 +49,18 @@ function remotePoolConfig(url) {
   };
 }
 
+const MISSING_URL = 'DATABASE_URL is not set. Add it in Netlify under Project configuration → Environment variables, then redeploy.';
+
 async function startLocal() {
-  // The module name is held in a variable so the Netlify function bundler does not
-  // bundle it. It is a dev dependency, so on the live site this import fails.
-  const devModule = '@netlify/database-dev';
+  // On Netlify, a local database would live in a temporary folder and lose data.
+  if (process.env.REQUIRE_DATABASE_URL === '1') throw new Error(MISSING_URL);
+  // The name is built at runtime so the function bundler does not ship this dev-only package.
+  const devModule = ['@netlify', 'database-dev'].join('/');
   let NetlifyDB;
   try {
     ({ NetlifyDB } = await import(devModule));
   } catch {
-    throw new Error('DATABASE_URL is not set. Add it in Netlify under Project configuration → Environment variables.');
+    throw new Error(MISSING_URL);
   }
   const memory = process.env.DB_DIR === ':memory:';
   localServer = new NetlifyDB({

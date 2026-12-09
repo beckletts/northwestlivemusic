@@ -9,5 +9,3 @@
 [functions]
   # Templates and SQL migrations are read from disk at runtime, so ship them with the function.
   included_files = ["views/**", "migrations/**"]
-  # Keep these as normal node_modules rather than bundling them.
-  external_node_modules = ["express", "ejs", "pg"]
