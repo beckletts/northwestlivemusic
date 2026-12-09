@@ -141,6 +141,7 @@ p { margin: 0 0 1em; }
 .form { display: grid; gap: 1.1rem; }
 .field { display: grid; gap: .35rem; min-width: 0; }
 .field label, legend { font-weight: 650; font-size: .92rem; }
+.town-other { display: grid; gap: .3rem; margin-top: .5rem; }
 .field-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
 input, select, textarea {
   width: 100%; font: inherit; color: var(--text); background: var(--bg-2);

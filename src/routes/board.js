@@ -3,7 +3,7 @@
 const express = require('express');
 const { all, get, run } = require('../db');
 const { TOWNS, BOARD_KINDS } = require('../constants');
-const { clean, likeTerm, numericParam } = require('../helpers');
+const { clean, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
 const router = express.Router();
@@ -18,7 +18,7 @@ router.get('/', async (req, res) => {
   const where = ['b.closed = 0'];
   const params = [];
   if (filters.kind) { where.push('b.kind = ?'); params.push(filters.kind); }
-  if (filters.town) { where.push('b.town = ?'); params.push(filters.town); }
+  if (filters.town) { const t = townWhere('b.town', filters.town); where.push(t.sql); params.push(...t.params); }
   if (filters.q) {
     where.push("(b.title ILIKE ? ESCAPE '\\' OR b.body ILIKE ? ESCAPE '\\' OR b.genres ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);
@@ -37,17 +37,22 @@ function postForm(body) {
   return {
     kind: clean(body.kind, 20),
     title: clean(body.title, 120),
-    town: clean(body.town, 60),
+    ...townFields(body),
     genres: clean(body.genres, 150),
     body: clean(body.body, 5000),
   };
+}
+
+function townFields(body, required = false) {
+  const { town, error } = readTown(body, { required });
+  return { town, townError: error };
 }
 
 function validate(v) {
   const errors = [];
   if (!BOARD_KINDS[v.kind]) errors.push('Choose a post type.');
   if (v.title.length < 5) errors.push('Title should be at least 5 characters.');
-  if (v.town && !TOWNS.includes(v.town)) errors.push('Choose a town.');
+  if (v.townError) errors.push(v.townError);
   if (v.body.length < 20) errors.push('Tell people a bit more (at least 20 characters).');
   return errors;
 }

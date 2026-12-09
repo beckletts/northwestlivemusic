@@ -3,7 +3,7 @@
 const express = require('express');
 const { all, get } = require('../db');
 const { TOWNS, ACCOUNT_TYPES } = require('../constants');
-const { clean, today, likeTerm, numericParam } = require('../helpers');
+const { clean, today, likeTerm, numericParam, townWhere } = require('../helpers');
 
 const router = express.Router();
 router.param('id', numericParam);
@@ -49,7 +49,7 @@ router.get('/directory', async (req, res) => {
   const where = ["account_type != 'fan'"];
   const params = [today()];
   if (filters.type) { where.push('account_type = ?'); params.push(filters.type); }
-  if (filters.town) { where.push('town = ?'); params.push(filters.town); }
+  if (filters.town) { const t = townWhere('town', filters.town); where.push(t.sql); params.push(...t.params); }
   if (filters.q) {
     where.push("(display_name ILIKE ? ESCAPE '\\' OR genres ILIKE ? ESCAPE '\\' OR bio ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);

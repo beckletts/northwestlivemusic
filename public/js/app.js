@@ -35,6 +35,21 @@
     sync();
   }
 
+  // Town dropdowns: picking "Other" opens a box to type the town in.
+  document.querySelectorAll('select[data-town-other]').forEach((select) => {
+    const input = document.getElementById(select.dataset.townOther);
+    const wrap = input && input.closest('.town-other');
+    if (!wrap) return;
+    const sync = (focus) => {
+      const open = select.value === 'Other';
+      wrap.hidden = !open;
+      input.required = open;
+      if (open && focus) input.focus();
+    };
+    select.addEventListener('change', () => sync(true));
+    sync(false);
+  });
+
   // Live chat on /messages/:id — send without reload and poll for replies.
   const chat = document.querySelector('[data-chat]');
   if (!chat) return;

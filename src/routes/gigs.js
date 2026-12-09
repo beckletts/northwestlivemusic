@@ -3,7 +3,7 @@
 const express = require('express');
 const { all, get, run } = require('../db');
 const { TOWNS } = require('../constants');
-const { clean, isHttpUrl, isDate, today, likeTerm, numericParam } = require('../helpers');
+const { clean, isHttpUrl, isDate, today, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
 const router = express.Router();
@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
   const where = ['g.gig_date >= ?'];
   const params = [filters.from];
   if (filters.to) { where.push('g.gig_date <= ?'); params.push(filters.to); }
-  if (filters.town) { where.push('g.town = ?'); params.push(filters.town); }
+  if (filters.town) { const t = townWhere('g.town', filters.town); where.push(t.sql); params.push(...t.params); }
   if (filters.q) {
     where.push("(g.title ILIKE ? ESCAPE '\\' OR g.lineup ILIKE ? ESCAPE '\\' OR g.venue_name ILIKE ? ESCAPE '\\' OR g.genres ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);
@@ -40,7 +40,7 @@ function gigForm(body) {
     title: clean(body.title, 120),
     lineup: clean(body.lineup, 300),
     venue_name: clean(body.venue_name, 120),
-    town: clean(body.town, 60),
+    ...townFields(body),
     gig_date: clean(body.gig_date, 10),
     start_time: clean(body.start_time, 5),
     price: clean(body.price, 40),
@@ -50,11 +50,16 @@ function gigForm(body) {
   };
 }
 
+function townFields(body) {
+  const { town, error } = readTown(body, { required: true });
+  return { town, townError: error };
+}
+
 function validateGig(v) {
   const errors = [];
   if (v.title.length < 3) errors.push('Give the gig a title.');
   if (!v.venue_name) errors.push('Add the venue name.');
-  if (!TOWNS.includes(v.town)) errors.push('Choose a town.');
+  if (v.townError) errors.push(v.townError);
   if (!isDate(v.gig_date)) errors.push('Choose a valid date.');
   if (v.start_time && !/^\d{2}:\d{2}$/.test(v.start_time)) errors.push('Start time should look like 19:30.');
   if (!isHttpUrl(v.ticket_url)) errors.push('Ticket link must start with http:// or https://');

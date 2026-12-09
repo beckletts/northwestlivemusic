@@ -3,7 +3,7 @@
 const TOWNS = [
   'Manchester', 'Salford', 'Stockport', 'Oldham', 'Rochdale', 'Bury', 'Bolton', 'Wigan',
   'Liverpool', 'Wirral', 'St Helens', 'Southport', 'Warrington', 'Chester', 'Crewe', 'Macclesfield',
-  'Preston', 'Blackpool', 'Lancaster', 'Blackburn', 'Burnley', 'Carlisle', 'Kendal', 'Barrow-in-Furness',
+  'Preston', 'Blackpool', 'Lancaster', 'Blackburn', 'Burnley', 'Rawtenstall', 'Crawshawbooth', 'Carlisle', 'Kendal', 'Barrow-in-Furness',
   'Other',
 ];
 

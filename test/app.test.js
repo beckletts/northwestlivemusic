@@ -265,3 +265,44 @@ test('search input with LIKE wildcards is treated literally', async () => {
   const { text } = await client().get('/market?q=%25&sold=1');
   assert.match(text, /Nothing matches/);
 });
+
+test('hometown: new towns listed, "Other" takes a typed town', async () => {
+  const signupPage = (await client().get('/signup')).text;
+  assert.match(signupPage, /<option value="Rawtenstall"/);
+  assert.match(signupPage, /<option value="Crawshawbooth"/);
+  assert.match(signupPage, /name="town_other"/);
+
+  const { c, id } = await signup('artist', 'Haslingden Band');
+
+  // "Other" with nothing typed is rejected and the box stays open.
+  let r = await c.post('/account', { display_name: 'Haslingden Band', account_type: 'artist', town: 'Other', town_other: '  ' });
+  assert.equal(r.res.status, 400);
+  assert.match(r.text, /Type the name of your town/);
+  assert.match(r.text, /id="town-other-wrap"\s*>/); // not hidden
+
+  // A typed town is saved, shown on the profile and re-selected as "Other" on the form.
+  r = await c.post('/account', { display_name: 'Haslingden Band', account_type: 'artist', town: 'Other', town_other: ' Haslingden ' });
+  assert.equal(r.res.status, 302);
+  assert.match((await c.get(`/u/${id}`)).text, /Haslingden/);
+  const form = (await c.get('/account')).text;
+  assert.match(form, /<option value="Other" selected/);
+  assert.match(form, /name="town_other"[^>]*value="Haslingden"/);
+
+  // The directory's "Other" filter finds typed-in towns; a listed town filter does not.
+  assert.match((await client().get('/directory?town=Other')).text, /Haslingden Band/);
+  assert.doesNotMatch((await client().get('/directory?town=Manchester')).text, /Haslingden Band/);
+
+  // Typing a listed town uses the listed spelling.
+  r = await c.post('/account', { display_name: 'Haslingden Band', account_type: 'artist', town: 'Other', town_other: 'rawtenstall' });
+  assert.equal(r.res.status, 302);
+  assert.match((await c.get('/account')).text, /<option value="Rawtenstall" selected/);
+
+  // Only listed towns or "Other" are accepted from the dropdown itself.
+  r = await c.post('/account', { display_name: 'Haslingden Band', account_type: 'artist', town: 'Atlantis' });
+  assert.equal(r.res.status, 400);
+
+  // Gigs accept a typed town too.
+  r = await c.post('/gigs/new', { title: 'Valley Night', venue_name: 'The Mill', town: 'Other', town_other: 'Bacup', gig_date: '2099-01-01' });
+  assert.equal(r.res.status, 302);
+  assert.match((await c.get('/gigs?town=Other')).text, /Valley Night/);
+});

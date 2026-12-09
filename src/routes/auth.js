@@ -2,8 +2,8 @@
 
 const express = require('express');
 const { get, run } = require('../db');
-const { TOWNS, ACCOUNT_TYPES } = require('../constants');
-const { clean, isHttpUrl } = require('../helpers');
+const { ACCOUNT_TYPES } = require('../constants');
+const { clean, isHttpUrl, readTown } = require('../helpers');
 const {
   hashPassword, verifyPassword, createSession, destroySession, requireLogin, setFlash, rateLimit,
 } = require('../auth');
@@ -26,14 +26,15 @@ router.post('/signup', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
     email: clean(req.body.email, 254).toLowerCase(),
     display_name: clean(req.body.display_name, 80),
     account_type: clean(req.body.account_type, 20),
-    town: clean(req.body.town, 60),
   };
+  const town = readTown(req.body);
+  values.town = town.town;
   const password = String(req.body.password || '');
   const errors = [];
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email)) errors.push('Enter a valid email address.');
   if (values.display_name.length < 2) errors.push('Name must be at least 2 characters.');
   if (!ACCOUNT_TYPES[values.account_type]) errors.push('Choose what kind of account you need.');
-  if (values.town && !TOWNS.includes(values.town)) errors.push('Choose a town from the list.');
+  if (town.error) errors.push(town.error);
   if (password.length < 8) errors.push('Password must be at least 8 characters.');
   if (password !== String(req.body.password_confirm || '')) errors.push('Passwords do not match.');
   if (!req.body.terms) errors.push('Please agree to the community guidelines.');
@@ -92,7 +93,7 @@ router.post('/account', requireLogin, async (req, res) => {
   const values = {
     display_name: clean(req.body.display_name, 80),
     account_type: clean(req.body.account_type, 20),
-    town: clean(req.body.town, 60),
+    town: '',
     genres: clean(req.body.genres, 200),
     bio: clean(req.body.bio, 4000),
     website: clean(req.body.website, 300),
@@ -101,7 +102,9 @@ router.post('/account', requireLogin, async (req, res) => {
   const errors = [];
   if (values.display_name.length < 2) errors.push('Name must be at least 2 characters.');
   if (!ACCOUNT_TYPES[values.account_type]) errors.push('Choose an account type.');
-  if (values.town && !TOWNS.includes(values.town)) errors.push('Choose a town from the list.');
+  const town = readTown(req.body);
+  values.town = town.town;
+  if (town.error) errors.push(town.error);
   if (!isHttpUrl(values.website)) errors.push('Website must start with http:// or https://');
   if (values.capacity !== null && (!Number.isFinite(values.capacity) || values.capacity < 1 || values.capacity > 100000)) {
     errors.push('Capacity must be a number between 1 and 100,000.');

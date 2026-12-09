@@ -3,7 +3,7 @@
 const express = require('express');
 const { all, get, run } = require('../db');
 const { TOWNS, LISTING_KINDS, LISTING_CATEGORIES, CONDITIONS } = require('../constants');
-const { clean, isHttpUrl, parsePrice, likeTerm, numericParam } = require('../helpers');
+const { clean, isHttpUrl, parsePrice, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
 const router = express.Router();
@@ -25,7 +25,7 @@ router.get('/', async (req, res) => {
   if (!filters.sold) where.push("l.status = 'active'");
   if (filters.kind) { where.push('l.kind = ?'); params.push(filters.kind); }
   if (filters.category) { where.push('l.category = ?'); params.push(filters.category); }
-  if (filters.town) { where.push('l.town = ?'); params.push(filters.town); }
+  if (filters.town) { const t = townWhere('l.town', filters.town); where.push(t.sql); params.push(...t.params); }
   if (filters.q) {
     where.push("(l.title ILIKE ? ESCAPE '\\' OR l.description ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);
@@ -53,10 +53,15 @@ function listingForm(body) {
     title: clean(body.title, 120),
     price: clean(body.price, 20),
     condition: clean(body.condition, 20),
-    town: clean(body.town, 60),
+    ...townFields(body),
     description: clean(body.description, 5000),
     image_url: clean(body.image_url, 500),
   };
+}
+
+function townFields(body) {
+  const { town, error } = readTown(body, { required: true });
+  return { town, townError: error };
 }
 
 function validateListing(v) {
@@ -65,7 +70,7 @@ function validateListing(v) {
   if (!LISTING_CATEGORIES.includes(v.category)) errors.push('Choose a category.');
   if (v.title.length < 3) errors.push('Give your listing a title.');
   if (v.condition && !CONDITIONS.includes(v.condition)) errors.push('Choose a condition.');
-  if (!TOWNS.includes(v.town)) errors.push('Choose your town so buyers know where the item is.');
+  if (v.townError) errors.push(v.town === 'Other' ? v.townError : 'Choose your town so buyers know where the item is.');
   const pence = parsePrice(v.price);
   if (Number.isNaN(pence)) errors.push('Price should be a number, e.g. 250 or 249.99');
   else if (pence !== null && pence > 100000000) errors.push('Price must be under £1,000,000.');

@@ -1,6 +1,22 @@
-<select id="<%= locals.id || 'town' %>" name="town" <%= locals.required ? 'required' : '' %>>
+<%
+  // Pass other: true on forms that save a town: picking "Other" opens a box to type it.
+  // A saved town that is not in the list shows as "Other" with the box filled in.
+  const fieldId = locals.id || 'town';
+  const current = locals.selected || '';
+  const listed = TOWNS.includes(current);
+  const choice = locals.other && current && !listed ? 'Other' : current;
+  const typed = locals.other && current && !listed ? current : '';
+%>
+<select id="<%= fieldId %>" name="town" <%= locals.required ? 'required' : '' %><%- locals.other ? ` data-town-other="${fieldId}-other"` : '' %>>
   <option value=""><%= locals.blank || 'Choose a town' %></option>
   <% for (const t of TOWNS) { %>
-    <option value="<%= t %>" <%= selected === t ? 'selected' : '' %>><%= t %></option>
+    <option value="<%= t %>" <%= choice === t ? 'selected' : '' %>><%= t === 'Other' && !locals.other && locals.blank ? 'Other towns' : t %></option>
   <% } %>
 </select>
+<% if (locals.other) { %>
+  <div class="town-other" id="<%= fieldId %>-other-wrap" <%= choice === 'Other' ? '' : 'hidden' %>>
+    <label for="<%= fieldId %>-other" class="small">Your town</label>
+    <input type="text" id="<%= fieldId %>-other" name="town_other" maxlength="60" autocomplete="address-level2"
+           placeholder="e.g. Haslingden" value="<%= typed %>" <%= choice === 'Other' ? 'required' : '' %>>
+  </div>
+<% } %>

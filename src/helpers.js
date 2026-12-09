@@ -93,6 +93,35 @@ function likeTerm(q) {
   return `%${String(q).replace(/[\\%_]/g, (m) => `\\${m}`)}%`;
 }
 
+const LISTED_TOWNS = constants.TOWNS.filter((t) => t !== 'Other');
+
+/**
+ * Read the town from a form that uses the select-town partial with `other: true`.
+ * Picking "Other" means the real town is typed into `town_other`.
+ * Returns { town, error }. On error, town is 'Other' so the form re-renders with the box open.
+ */
+function readTown(body, { required = false } = {}) {
+  const choice = clean(body.town, 60);
+  if (choice === 'Other') {
+    const typed = clean(body.town_other, 60).replace(/\s+/g, ' ');
+    if (!typed) return { town: 'Other', error: 'Type the name of your town.' };
+    // Someone typing a town that is already listed gets the listed spelling, so filters match.
+    const listed = LISTED_TOWNS.find((t) => t.toLowerCase() === typed.toLowerCase());
+    return { town: listed || typed, error: null };
+  }
+  if (!choice) return { town: '', error: required ? 'Choose a town.' : null };
+  if (!LISTED_TOWNS.includes(choice)) return { town: '', error: 'Choose a town from the list.' };
+  return { town: choice, error: null };
+}
+
+/** WHERE fragment for a town filter. "Other" matches every town that is not in the list. */
+function townWhere(column, town) {
+  if (town === 'Other') {
+    return { sql: `(${column} <> '' AND ${column} NOT IN (${LISTED_TOWNS.map(() => '?').join(', ')}))`, params: [...LISTED_TOWNS] };
+  }
+  return { sql: `${column} = ?`, params: [town] };
+}
+
 /** router.param handler: non-numeric ids fall through to a 404. */
 function numericParam(req, res, next, value) {
   if (/^\d+$/.test(value)) return next();
@@ -114,6 +143,8 @@ module.exports = {
   avatarHue,
   splitTags,
   likeTerm,
+  readTown,
+  townWhere,
   viewHelpers: {
     formatDate,
     dateParts,
