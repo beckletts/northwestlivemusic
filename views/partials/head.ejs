@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= locals.title && title !== 'North West Live Music' ? `${title} · North West Live Music` : 'North West Live Music — gigs, bands, venues & gear' %></title>
+  <meta name="description" content="Gig listings, bands, venues, promoters, a gear marketplace and a community forum for the North West of England.">
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/style.css">
+  <script src="/js/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="North West Live Music home">
+      <span class="brand-mark" aria-hidden="true">NW</span>
+      <span class="brand-text">North West <strong>Live Music</strong></span>
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" class="site-nav" aria-label="Main">
+      <% const nav = [['/gigs','Gigs'],['/directory','Bands & Venues'],['/board','Connect'],['/market','Gear'],['/forum','Forum']]; %>
+      <ul class="nav-links">
+        <% for (const [href, label] of nav) { %>
+          <li><a href="<%= href %>" class="<%= locals.path && path.startsWith(href) ? 'active' : '' %>"><%= label %></a></li>
+        <% } %>
+      </ul>
+      <div class="nav-user">
+        <% if (locals.currentUser) { %>
+          <a href="/messages" class="nav-msg <%= locals.path && path.startsWith('/messages') ? 'active' : '' %>">
+            Messages<% if (locals.unreadCount) { %> <span class="badge" aria-label="<%= unreadCount %> unread"><%= unreadCount %></span><% } %>
+          </a>
+          <details class="user-menu">
+            <summary>
+              <span class="avatar avatar-sm" style="--h: <%= avatarHue(currentUser.id) %>"><%= initials(currentUser.display_name) %></span>
+              <span class="sr-only">Account menu</span>
+            </summary>
+            <div class="user-menu-panel">
+              <p class="muted small">Signed in as<br><strong><%= currentUser.display_name %></strong></p>
+              <a href="/u/<%= currentUser.id %>">Your profile</a>
+              <a href="/account">Edit account</a>
+              <a href="/gigs/new">Post a gig</a>
+              <a href="/market/new">Sell gear</a>
+              <form method="post" action="/logout">
+                <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
+                <button type="submit" class="linkish">Log out</button>
+              </form>
+            </div>
+          </details>
+        <% } else { %>
+          <a href="/login" class="btn btn-ghost btn-sm">Log in</a>
+          <a href="/signup" class="btn btn-sm">Sign up</a>
+        <% } %>
+      </div>
+    </nav>
+  </div>
+</header>
+<% if (locals.flash) { %>
+  <div class="wrap"><div class="flash flash-<%= flash.type %>" role="status"><%= flash.text %></div></div>
+<% } %>
+<main id="main">

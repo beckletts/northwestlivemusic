@@ -1,0 +1,40 @@
+<%- include('partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Bands, venues &amp; promoters</h1>
+      <p class="muted">Find who's who on the North West scene — then drop them a message.</p>
+    </div>
+  </div>
+  <nav class="chips" aria-label="Member types">
+    <% const types = [['', 'Everyone'], ['artist', 'Bands & artists'], ['venue', 'Venues'], ['promoter', 'Promoters']]; %>
+    <% for (const [k, l] of types) { %>
+      <a class="chip <%= filters.type === k ? 'active' : '' %>" href="/directory?<%= k ? `type=${k}&` : '' %><%= filters.town ? `town=${encodeURIComponent(filters.town)}` : '' %>"><%= l %></a>
+    <% } %>
+  </nav>
+  <form class="filters" method="get" action="/directory" role="search">
+    <input type="hidden" name="type" value="<%= filters.type %>">
+    <div class="field">
+      <label for="q">Search</label>
+      <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Name or genre">
+    </div>
+    <div class="field">
+      <label for="town">Town</label>
+      <%- include('partials/select-town', { selected: filters.town, blank: 'All towns' }) %>
+    </div>
+    <button class="btn btn-ghost" type="submit">Filter</button>
+  </form>
+  <div class="member-grid">
+    <% for (const m of members) { %>
+      <a class="member-card" href="/u/<%= m.id %>">
+        <span class="avatar avatar-lg" style="--h: <%= avatarHue(m.id) %>"><%= initials(m.display_name) %></span>
+        <h3><%= m.display_name %></h3>
+        <p class="muted small"><%= ACCOUNT_TYPES[m.account_type] %><%= m.town ? ` · ${m.town}` : '' %><%= m.capacity ? ` · cap. ${m.capacity}` : '' %></p>
+        <% if (m.genres) { %><p class="tags center"><% for (const t of splitTags(m.genres).slice(0, 3)) { %><span class="tag"><%= t %></span><% } %></p><% } %>
+        <% if (m.upcoming) { %><p class="small accent"><%= m.upcoming %> upcoming gig<%= m.upcoming === 1 ? '' : 's' %></p><% } %>
+      </a>
+    <% } %>
+  </div>
+  <% if (!members.length) { %><p class="empty">Nobody matches. <a href="/directory">Clear filters</a>.</p><% } %>
+</section>
+<%- include('partials/foot') %>

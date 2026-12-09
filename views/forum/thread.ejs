@@ -1,0 +1,48 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <p class="crumbs"><a href="/forum">Forum</a> / <a href="/forum/c/<%= thread.slug %>"><%= thread.category %></a></p>
+  <h1><%= thread.title %></h1>
+
+  <% const pager = () => { if (pages <= 1) return ''; let h = '<nav class="pager" aria-label="Pages">'; for (let i = 1; i <= pages; i++) { h += i === page ? `<span aria-current="page">${i}</span>` : `<a href="?page=${i}">${i}</a>`; } return h + '</nav>'; }; %>
+  <%- pager() %>
+
+  <div class="posts">
+    <% posts.forEach((p, i) => { %>
+      <article class="post" id="post-<%= p.id %>" <%- i === posts.length - 1 ? 'data-latest' : '' %>>
+        <aside class="post-author">
+          <span class="avatar" style="--h: <%= avatarHue(p.user_id) %>"><%= initials(p.author) %></span>
+          <div>
+            <a href="/u/<%= p.user_id %>"><strong><%= p.author %></strong></a>
+            <p class="muted small"><%= ACCOUNT_TYPES[p.author_type] %><%= p.author_town ? ` · ${p.author_town}` : '' %><br><%= p.author_posts %> post<%= p.author_posts === 1 ? '' : 's' %></p>
+          </div>
+        </aside>
+        <div class="post-body">
+          <p class="muted small"><a href="#post-<%= p.id %>"><%= timeAgo(p.created_at) %></a></p>
+          <div class="prose"><%= p.body %></div>
+          <% if (locals.currentUser && currentUser.id === p.user_id) { %>
+            <form method="post" action="/forum/p/<%= p.id %>/delete" class="post-actions" data-confirm="<%= page === 1 && i === 0 ? 'Deleting the first post removes the whole thread. Continue?' : 'Delete this post?' %>">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="linkish small" type="submit">Delete</button>
+            </form>
+          <% } %>
+        </div>
+      </article>
+    <% }) %>
+  </div>
+  <span id="latest"></span>
+  <%- pager() %>
+
+  <% if (locals.currentUser) { %>
+    <form method="post" action="/forum/t/<%= thread.id %>/reply" class="form card mt">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="body">Reply</label>
+        <textarea id="body" name="body" rows="5" required maxlength="10000"></textarea>
+      </div>
+      <button class="btn" type="submit">Post reply</button>
+    </form>
+  <% } else { %>
+    <p class="card mt center"><a href="/login?next=<%= encodeURIComponent('/forum/t/' + thread.id) %>">Log in</a> or <a href="/signup">sign up</a> to join the conversation.</p>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

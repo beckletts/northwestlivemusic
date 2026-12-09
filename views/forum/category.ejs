@@ -1,0 +1,28 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <p class="crumbs"><a href="/forum">Forum</a> / <%= category.name %></p>
+  <div class="page-head">
+    <div>
+      <h1><%= category.name %></h1>
+      <p class="muted"><%= category.description %></p>
+    </div>
+    <a class="btn" href="/forum/c/<%= category.slug %>/new">+ New thread</a>
+  </div>
+  <div class="thread-table" role="table" aria-label="Threads">
+    <div class="thread-row thread-head" role="row">
+      <span role="columnheader">Thread</span><span role="columnheader">Replies</span><span role="columnheader">Last post</span>
+    </div>
+    <% for (const t of threads) { %>
+      <div class="thread-row" role="row">
+        <span role="cell">
+          <a href="/forum/t/<%= t.id %>"><strong><%= t.title %></strong></a><br>
+          <span class="muted small">by <a href="/u/<%= t.user_id %>"><%= t.author %></a> · <%= timeAgo(t.created_at) %></span>
+        </span>
+        <span role="cell" class="num"><%= t.replies %></span>
+        <span role="cell" class="small"><%= timeAgo(t.last_post_at) %><br><span class="muted">by <%= t.last_author %></span></span>
+      </div>
+    <% } %>
+  </div>
+  <% if (!threads.length) { %><p class="empty">No threads yet. <a href="/forum/c/<%= category.slug %>/new">Start the first one</a>.</p><% } %>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,34 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="kind">What are you posting?</label>
+      <select id="kind" name="kind" required>
+        <% for (const [k, l] of Object.entries(BOARD_KINDS)) { %><option value="<%= k %>" <%= values.kind === k ? 'selected' : '' %>><%= l %></option><% } %>
+      </select>
+    </div>
+    <div class="field">
+      <label for="title">Headline</label>
+      <input id="title" name="title" value="<%= values.title || '' %>" required minlength="5" maxlength="120" placeholder="e.g. Indie/alt bands wanted for monthly Friday night, Preston">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="town">Town</label>
+        <%- include('../partials/select-town', { selected: values.town || '' }) %>
+      </div>
+      <div class="field">
+        <label for="genres">Genres</label>
+        <input id="genres" name="genres" value="<%= values.genres || '' %>" maxlength="150">
+      </div>
+    </div>
+    <div class="field">
+      <label for="body">Details</label>
+      <textarea id="body" name="body" rows="9" required minlength="20" maxlength="5000" placeholder="Dates, fees or door split, set length, backline, what you need from people who reply…"><%= values.body || '' %></textarea>
+    </div>
+    <button class="btn btn-lg" type="submit">Publish</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

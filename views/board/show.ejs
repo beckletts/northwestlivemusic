@@ -1,0 +1,41 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <p class="crumbs"><a href="/board">Connect board</a> / <a href="/board?kind=<%= post.kind %>"><%= BOARD_KINDS[post.kind] %></a></p>
+  <div class="detail">
+    <div class="detail-main">
+      <p>
+        <span class="pill pill-<%= post.kind %>"><%= BOARD_KINDS[post.kind] %></span>
+        <% if (post.closed) { %><span class="pill pill-sold">Closed</span><% } %>
+      </p>
+      <h1><%= post.title %></h1>
+      <p class="muted small">Posted <%= timeAgo(post.created_at) %><%= post.town ? ` · ${post.town}` : '' %></p>
+      <% if (post.genres) { %><p class="tags"><% for (const t of splitTags(post.genres)) { %><span class="tag"><%= t %></span><% } %></p><% } %>
+      <div class="prose"><%= post.body %></div>
+    </div>
+    <aside class="detail-side card">
+      <div class="member-mini">
+        <span class="avatar" style="--h: <%= avatarHue(post.user_id) %>"><%= initials(post.author) %></span>
+        <div>
+          <a href="/u/<%= post.user_id %>"><strong><%= post.author %></strong></a>
+          <p class="muted small"><%= ACCOUNT_TYPES[post.author_type] %><%= post.author_town ? ` · ${post.author_town}` : '' %></p>
+        </div>
+      </div>
+      <% if (locals.currentUser && currentUser.id === post.user_id) { %>
+        <div class="owner-actions">
+          <a class="btn btn-ghost btn-sm" href="/board/<%= post.id %>/edit">Edit</a>
+          <form method="post" action="/board/<%= post.id %>/close">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-ghost btn-sm" type="submit"><%= post.closed ? 'Re-open' : 'Close' %></button>
+          </form>
+          <form method="post" action="/board/<%= post.id %>/delete" data-confirm="Delete this post?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+          </form>
+        </div>
+      <% } else if (!post.closed) { %>
+        <a class="btn btn-block" href="/messages/<%= post.user_id %>?about=<%= encodeURIComponent('Re: ' + post.title) %>">Reply privately</a>
+      <% } %>
+    </aside>
+  </div>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,53 @@
+<%- include('partials/head') %>
+<section class="profile-hero">
+  <div class="wrap profile-inner">
+    <span class="avatar avatar-xl" style="--h: <%= avatarHue(member.id) %>"><%= initials(member.display_name) %></span>
+    <div class="profile-id">
+      <p class="eyebrow"><%= ACCOUNT_TYPES[member.account_type] %></p>
+      <h1><%= member.display_name %></h1>
+      <p class="muted">
+        <%= member.town || 'North West' %>
+        <% if (member.capacity) { %> · Capacity <%= member.capacity %><% } %>
+        · Joined <%= new Date(member.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) %>
+        · <%= postCount %> forum post<%= postCount === 1 ? '' : 's' %>
+      </p>
+      <% if (member.genres) { %><p class="tags"><% for (const t of splitTags(member.genres)) { %><span class="tag"><%= t %></span><% } %></p><% } %>
+    </div>
+    <div class="profile-actions">
+      <% if (locals.currentUser && currentUser.id === member.id) { %>
+        <a class="btn btn-ghost" href="/account">Edit profile</a>
+      <% } else { %>
+        <a class="btn" href="/messages/<%= member.id %>">Send message</a>
+      <% } %>
+      <% if (member.website) { %><a class="btn btn-ghost" href="<%= member.website %>" target="_blank" rel="noopener noreferrer nofollow">Website ↗</a><% } %>
+    </div>
+  </div>
+</section>
+<section class="wrap page-pad">
+  <div class="two-col">
+    <div>
+      <h2>About</h2>
+      <% if (member.bio) { %><div class="prose"><%= member.bio %></div><% } else { %><p class="muted">No bio yet.</p><% } %>
+      <% if (board.length) { %>
+        <h2 class="mt">On the connect board</h2>
+        <ul class="stack-list">
+          <% for (const b of board) { %>
+            <li><span class="pill pill-<%= b.kind %>"><%= BOARD_KINDS[b.kind] %></span> <a href="/board/<%= b.id %>"><%= b.title %></a> <span class="muted small"><%= timeAgo(b.created_at) %></span></li>
+          <% } %>
+        </ul>
+      <% } %>
+    </div>
+    <div>
+      <h2>Upcoming gigs</h2>
+      <% for (const gig of gigs) { %><%- include('partials/gig-card', { gig }) %><% } %>
+      <% if (!gigs.length) { %><p class="muted">No upcoming gigs posted.</p><% } %>
+    </div>
+  </div>
+  <% if (listings.length) { %>
+    <h2 class="mt">Gear listings</h2>
+    <div class="listing-grid">
+      <% for (const item of listings) { %><%- include('partials/listing-card', { item }) %><% } %>
+    </div>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

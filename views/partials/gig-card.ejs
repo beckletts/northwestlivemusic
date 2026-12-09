@@ -1,0 +1,20 @@
+<% const d = dateParts(gig.gig_date); %>
+<article class="gig-card">
+  <a class="gig-date" href="/gigs/<%= gig.id %>" aria-hidden="true" tabindex="-1">
+    <span class="gd-wd"><%= d.weekday %></span>
+    <span class="gd-day"><%= d.day %></span>
+    <span class="gd-mon"><%= d.month %></span>
+  </a>
+  <div class="gig-body">
+    <h3><a href="/gigs/<%= gig.id %>"><%= gig.title %></a></h3>
+    <% if (gig.lineup && gig.lineup !== gig.title) { %><p class="gig-lineup"><%= gig.lineup %></p><% } %>
+    <p class="gig-meta">
+      <span><%= gig.venue_name %>, <%= gig.town %></span>
+      <% if (gig.start_time) { %><span><%= gig.start_time %></span><% } %>
+      <% if (gig.price) { %><span><%= gig.price %></span><% } %>
+    </p>
+    <% if (gig.genres) { %>
+      <p class="tags"><% for (const t of splitTags(gig.genres).slice(0, 4)) { %><span class="tag"><%= t %></span><% } %></p>
+    <% } %>
+  </div>
+</article>

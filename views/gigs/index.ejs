@@ -1,0 +1,42 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Gig listings</h1>
+      <p class="muted">Live music across the North West, soonest first.</p>
+    </div>
+    <a class="btn" href="/gigs/new">+ Post a gig</a>
+  </div>
+
+  <form class="filters" method="get" action="/gigs" role="search">
+    <div class="field">
+      <label for="q">Search</label>
+      <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Band, venue, genre">
+    </div>
+    <div class="field">
+      <label for="town">Town</label>
+      <%- include('../partials/select-town', { selected: filters.town, blank: 'All towns' }) %>
+    </div>
+    <div class="field">
+      <label for="from">From</label>
+      <input id="from" name="from" type="date" value="<%= filters.from %>">
+    </div>
+    <div class="field">
+      <label for="to">To</label>
+      <input id="to" name="to" type="date" value="<%= filters.to %>">
+    </div>
+    <button class="btn btn-ghost" type="submit">Filter</button>
+  </form>
+
+  <% if (gigs.length) { %>
+    <% let lastMonth = ''; %>
+    <% for (const gig of gigs) { %>
+      <% const m = new Date(gig.gig_date + 'T12:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); %>
+      <% if (m !== lastMonth) { lastMonth = m; %><h2 class="month-head"><%= m %></h2><% } %>
+      <%- include('../partials/gig-card', { gig }) %>
+    <% } %>
+  <% } else { %>
+    <p class="empty">No gigs match those filters. <a href="/gigs">Clear filters</a> or <a href="/gigs/new">post one</a>.</p>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

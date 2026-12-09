@@ -1,0 +1,19 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <p class="crumbs"><a href="/forum">Forum</a> / <a href="/forum/c/<%= category.slug %>"><%= category.name %></a></p>
+  <h1>New thread</h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="/forum/c/<%= category.slug %>/new" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" name="title" value="<%= values.title || '' %>" required minlength="5" maxlength="150">
+    </div>
+    <div class="field">
+      <label for="body">Message</label>
+      <textarea id="body" name="body" rows="10" required maxlength="10000"><%= values.body || '' %></textarea>
+    </div>
+    <button class="btn btn-lg" type="submit">Post thread</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

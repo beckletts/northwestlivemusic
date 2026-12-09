@@ -1,0 +1,48 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Connect board</h1>
+      <p class="muted">Venues and promoters looking for acts. Bands looking for gigs. Musicians looking for each other.</p>
+    </div>
+    <a class="btn" href="/board/new">+ New post</a>
+  </div>
+
+  <nav class="chips" aria-label="Post types">
+    <a class="chip <%= !filters.kind ? 'active' : '' %>" href="/board<%= filters.town ? `?town=${encodeURIComponent(filters.town)}` : '' %>">All</a>
+    <% for (const [k, l] of Object.entries(BOARD_KINDS)) { %>
+      <a class="chip <%= filters.kind === k ? 'active' : '' %>" href="/board?kind=<%= k %><%= filters.town ? `&town=${encodeURIComponent(filters.town)}` : '' %>"><%= l %></a>
+    <% } %>
+  </nav>
+
+  <form class="filters" method="get" action="/board" role="search">
+    <input type="hidden" name="kind" value="<%= filters.kind %>">
+    <div class="field">
+      <label for="q">Search</label>
+      <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Genre, keyword">
+    </div>
+    <div class="field">
+      <label for="town">Town</label>
+      <%- include('../partials/select-town', { selected: filters.town, blank: 'All towns' }) %>
+    </div>
+    <button class="btn btn-ghost" type="submit">Filter</button>
+  </form>
+
+  <div class="board-list">
+    <% for (const p of posts) { %>
+      <article class="board-card">
+        <header>
+          <span class="pill pill-<%= p.kind %>"><%= BOARD_KINDS[p.kind] %></span>
+          <span class="muted small"><%= timeAgo(p.created_at) %></span>
+        </header>
+        <h3><a href="/board/<%= p.id %>"><%= p.title %></a></h3>
+        <p class="excerpt"><%= p.body.length > 200 ? p.body.slice(0, 200) + '…' : p.body %></p>
+        <footer class="muted small">
+          <a href="/u/<%= p.user_id %>"><%= p.author %></a> (<%= ACCOUNT_TYPES[p.author_type] %>)<%= p.town ? ` · ${p.town}` : '' %><%= p.genres ? ` · ${p.genres}` : '' %>
+        </footer>
+      </article>
+    <% } %>
+  </div>
+  <% if (!posts.length) { %><p class="empty">No open posts match. <a href="/board/new">Start one</a>.</p><% } %>
+</section>
+<%- include('../partials/foot') %>

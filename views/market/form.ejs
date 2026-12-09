@@ -1,0 +1,57 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <fieldset class="seg">
+      <legend>I want to…</legend>
+      <% const kindLabels = { sale: 'Sell', wanted: 'Buy (wanted)', swap: 'Swap' }; %>
+      <% for (const k of Object.keys(LISTING_KINDS)) { %>
+        <label><input type="radio" name="kind" value="<%= k %>" <%= values.kind === k ? 'checked' : '' %> required> <span><%= kindLabels[k] %></span></label>
+      <% } %>
+    </fieldset>
+    <div class="field">
+      <label for="title">Title</label>
+      <input id="title" name="title" value="<%= values.title || '' %>" required maxlength="120" placeholder="e.g. Fender Hot Rod Deluxe III, 40W combo">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category" required>
+          <option value="">Choose…</option>
+          <% for (const c of LISTING_CATEGORIES) { %><option <%= values.category === c ? 'selected' : '' %>><%= c %></option><% } %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="condition">Condition</label>
+        <select id="condition" name="condition">
+          <option value="">—</option>
+          <% for (const c of CONDITIONS) { %><option <%= values.condition === c ? 'selected' : '' %>><%= c %></option><% } %>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="price">Price (£)</label>
+        <input id="price" name="price" inputmode="decimal" value="<%= values.price || '' %>" maxlength="20" placeholder="250">
+        <small class="muted">For wanted ads, your budget (optional).</small>
+      </div>
+      <div class="field">
+        <label for="town">Location</label>
+        <%- include('../partials/select-town', { selected: values.town || '', required: true }) %>
+      </div>
+    </div>
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="7" maxlength="5000" placeholder="Age, mods, faults, what's included, collection or delivery…"><%= values.description || '' %></textarea>
+    </div>
+    <div class="field">
+      <label for="image_url">Photo link</label>
+      <input id="image_url" name="image_url" type="url" value="<%= values.image_url || '' %>" placeholder="https://… (link to a photo hosted elsewhere)">
+    </div>
+    <p class="muted small">Stay safe: meet in public, test gear before paying, and never pay by bank transfer to someone you have not met.</p>
+    <button class="btn btn-lg" type="submit">Save listing</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

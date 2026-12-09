@@ -1,0 +1,74 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1>Your account</h1>
+  <p class="lead">This is what people see on your <a href="/u/<%= currentUser.id %>">public profile</a>. Your email is never shown.</p>
+  <%- include('../partials/errors') %>
+  <form method="post" action="/account" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field-row">
+      <div class="field">
+        <label for="display_name">Display name</label>
+        <input id="display_name" name="display_name" value="<%= values.display_name %>" required maxlength="80">
+      </div>
+      <div class="field">
+        <label for="account_type">Account type</label>
+        <select id="account_type" name="account_type">
+          <% for (const [k, label] of Object.entries(ACCOUNT_TYPES)) { %>
+            <option value="<%= k %>" <%= values.account_type === k ? 'selected' : '' %>><%= label %></option>
+          <% } %>
+        </select>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="town">Town</label>
+        <%- include('../partials/select-town', { selected: values.town }) %>
+      </div>
+      <div class="field" data-show-for="venue">
+        <label for="capacity">Venue capacity</label>
+        <input id="capacity" name="capacity" type="number" min="1" max="100000" value="<%= values.capacity ?? '' %>">
+      </div>
+    </div>
+    <div class="field">
+      <label for="genres">Genres <span class="muted small">(comma separated)</span></label>
+      <input id="genres" name="genres" value="<%= values.genres %>" maxlength="200" placeholder="indie, punk, folk">
+    </div>
+    <div class="field">
+      <label for="bio">About</label>
+      <textarea id="bio" name="bio" rows="7" maxlength="4000" placeholder="Who you are, what you play or book, stage setup, backline, what you are looking for…"><%= values.bio %></textarea>
+    </div>
+    <div class="field">
+      <label for="website">Website or social link</label>
+      <input id="website" name="website" type="url" value="<%= values.website %>" placeholder="https://">
+    </div>
+    <button class="btn" type="submit">Save profile</button>
+  </form>
+
+  <h2 class="mt">Change password</h2>
+  <form method="post" action="/account/password" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field-row">
+      <div class="field">
+        <label for="current_password">Current password</label>
+        <input id="current_password" name="current_password" type="password" required autocomplete="current-password">
+      </div>
+      <div class="field">
+        <label for="new_password">New password</label>
+        <input id="new_password" name="new_password" type="password" required minlength="8" autocomplete="new-password">
+      </div>
+    </div>
+    <button class="btn btn-ghost" type="submit">Change password</button>
+  </form>
+
+  <h2 class="mt">Delete account</h2>
+  <form method="post" action="/account/delete" class="form card danger-zone" data-confirm="Permanently delete your account and everything you have posted?">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <p class="muted small">This removes your profile, gigs, listings, board posts, forum posts and messages. It cannot be undone.</p>
+    <div class="field">
+      <label for="del_password">Confirm with your password</label>
+      <input id="del_password" name="password" type="password" required autocomplete="current-password">
+    </div>
+    <button class="btn btn-danger" type="submit">Delete my account</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

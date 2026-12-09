@@ -1,0 +1,29 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <p class="crumbs"><a href="/messages">Messages</a> / <%= other.display_name %></p>
+  <div class="chat card" data-chat data-other="<%= other.id %>" data-me="<%= currentUser.id %>">
+    <header class="chat-head">
+      <span class="avatar" style="--h: <%= avatarHue(other.id) %>"><%= initials(other.display_name) %></span>
+      <div>
+        <a href="/u/<%= other.id %>"><strong><%= other.display_name %></strong></a>
+        <p class="muted small"><%= ACCOUNT_TYPES[other.account_type] %><%= other.town ? ` · ${other.town}` : '' %></p>
+      </div>
+    </header>
+    <ol class="chat-log" aria-live="polite">
+      <% for (const m of msgs) { %>
+        <li class="bubble <%= m.sender_id === currentUser.id ? 'mine' : 'theirs' %>" data-id="<%= m.id %>">
+          <span class="bubble-text"><%= m.body %></span>
+          <time class="bubble-time"><%= timeAgo(m.created_at) %></time>
+        </li>
+      <% } %>
+      <% if (!msgs.length) { %><li class="chat-empty muted small">Say hello 👋</li><% } %>
+    </ol>
+    <form method="post" action="/messages/<%= other.id %>" class="chat-form" id="latest">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label class="sr-only" for="chat-body">Message</label>
+      <textarea id="chat-body" name="body" rows="2" required maxlength="4000" placeholder="Write a message… (Enter to send, Shift+Enter for a new line)"><%= about ? about + '\n\n' : '' %></textarea>
+      <button class="btn" type="submit">Send</button>
+    </form>
+  </div>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,57 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <p class="crumbs"><a href="/market">Gear</a> / <a href="/market?category=<%= encodeURIComponent(item.category) %>"><%= item.category %></a></p>
+  <div class="detail">
+    <div class="detail-main">
+      <div class="listing-photo">
+        <% if (item.image_url) { %>
+          <img src="<%= item.image_url %>" alt="<%= item.title %>" referrerpolicy="no-referrer">
+        <% } else { %>
+          <span class="listing-ph" aria-hidden="true"><%= item.category %></span>
+        <% } %>
+      </div>
+      <h1><%= item.title %></h1>
+      <p>
+        <span class="pill pill-<%= item.kind %>"><%= LISTING_KINDS[item.kind] %></span>
+        <% if (item.status === 'sold') { %><span class="pill pill-sold">Sold</span><% } %>
+        <% if (item.condition) { %><span class="tag"><%= item.condition %></span><% } %>
+      </p>
+      <% if (item.description) { %><div class="prose"><%= item.description %></div><% } %>
+    </div>
+    <aside class="detail-side card">
+      <p class="price-lg"><%= item.price_pence !== null ? formatPrice(item.price_pence) : (item.kind === 'wanted' ? 'Budget: offers' : 'Offers') %></p>
+      <dl class="facts">
+        <dt>Location</dt><dd><%= item.town %></dd>
+        <dt>Listed</dt><dd><%= timeAgo(item.created_at) %></dd>
+        <dt><%= item.kind === 'wanted' ? 'Buyer' : 'Seller' %></dt>
+        <dd><a href="/u/<%= item.user_id %>"><%= item.seller %></a><br><span class="muted small">Member since <%= new Date(item.seller_since.replace(' ', 'T') + 'Z').getFullYear() %></span></dd>
+      </dl>
+      <% if (locals.currentUser && currentUser.id === item.user_id) { %>
+        <div class="owner-actions">
+          <a class="btn btn-ghost btn-sm" href="/market/<%= item.id %>/edit">Edit</a>
+          <form method="post" action="/market/<%= item.id %>/status">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="status" value="<%= item.status === 'sold' ? 'active' : 'sold' %>">
+            <button class="btn btn-ghost btn-sm" type="submit"><%= item.status === 'sold' ? 'Re-list' : 'Mark sold' %></button>
+          </form>
+          <form method="post" action="/market/<%= item.id %>/delete" data-confirm="Delete this listing?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+          </form>
+        </div>
+      <% } else if (item.status !== 'sold') { %>
+        <a class="btn btn-block" href="/messages/<%= item.user_id %>?about=<%= encodeURIComponent('Gear: ' + item.title) %>">
+          <%= item.kind === 'wanted' ? "I've got one" : 'Message seller' %>
+        </a>
+      <% } %>
+      <p class="muted small mt-sm">Meet in a public place and check the item works before handing over money.</p>
+    </aside>
+  </div>
+  <% if (related.length) { %>
+    <h2 class="mt">More <%= item.category.toLowerCase() %></h2>
+    <div class="listing-grid">
+      <% for (const r of related) { %><%- include('../partials/listing-card', { item: { ...r, status: 'active' } }) %><% } %>
+    </div>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

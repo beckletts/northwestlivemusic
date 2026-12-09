@@ -1,0 +1,17 @@
+<article class="listing-card <%= item.status === 'sold' ? 'is-sold' : '' %>">
+  <a href="/market/<%= item.id %>" class="listing-img">
+    <% if (item.image_url) { %>
+      <img src="<%= item.image_url %>" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <% } else { %>
+      <span class="listing-ph" aria-hidden="true"><%= (item.category || 'Gear').split(' ')[0] %></span>
+    <% } %>
+    <span class="pill pill-<%= item.kind %>"><%= item.status === 'sold' ? 'Sold' : LISTING_KINDS[item.kind] %></span>
+  </a>
+  <div class="listing-body">
+    <h3><a href="/market/<%= item.id %>"><%= item.title %></a></h3>
+    <p class="listing-meta">
+      <strong class="price"><%= item.price_pence !== null ? formatPrice(item.price_pence) : ({ wanted: 'Offers', swap: 'Swap' }[item.kind] || 'Offers') %></strong>
+      <span class="muted"><%= item.town %></span>
+    </p>
+  </div>
+</article>

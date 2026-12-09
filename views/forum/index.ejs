@@ -1,0 +1,44 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Forum</h1>
+      <p class="muted">Chat about gigs, gear, booking and everything in between.</p>
+    </div>
+  </div>
+  <div class="forum-layout">
+    <div class="forum-cats">
+      <% for (const c of categories) { %>
+        <article class="forum-cat">
+          <div>
+            <h2><a href="/forum/c/<%= c.slug %>"><%= c.name %></a></h2>
+            <p class="muted small"><%= c.description %></p>
+          </div>
+          <div class="forum-counts small">
+            <span><strong><%= c.thread_count %></strong> threads</span>
+            <span><strong><%= c.post_count %></strong> posts</span>
+          </div>
+          <div class="forum-latest small">
+            <% if (c.latest_id) { %>
+              <a href="/forum/t/<%= c.latest_id %>"><%= c.latest_title %></a>
+              <span class="muted"><%= timeAgo(c.latest_at) %></span>
+            <% } else { %><span class="muted">No threads yet</span><% } %>
+          </div>
+        </article>
+      <% } %>
+    </div>
+    <aside class="card">
+      <h2 class="h3">Latest activity</h2>
+      <ul class="stack-list compact">
+        <% for (const t of recent) { %>
+          <li>
+            <a href="/forum/t/<%= t.id %>"><%= t.title %></a>
+            <span class="muted small"><%= t.category %> · <%= t.replies %> repl<%= t.replies === 1 ? 'y' : 'ies' %> · <%= timeAgo(t.last_post_at) %></span>
+          </li>
+        <% } %>
+        <% if (!recent.length) { %><li class="muted">Quiet in here. Start a thread!</li><% } %>
+      </ul>
+    </aside>
+  </div>
+</section>
+<%- include('../partials/foot') %>

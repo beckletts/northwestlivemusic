@@ -1,0 +1,56 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Gear marketplace</h1>
+      <p class="muted">Buy, sell and swap with musicians near you. Meet locally, try before you buy.</p>
+    </div>
+    <a class="btn" href="/market/new">+ List an item</a>
+  </div>
+
+  <div class="market-layout">
+    <form class="filters filters-side" method="get" action="/market" role="search">
+      <div class="field">
+        <label for="q">Search</label>
+        <input id="q" name="q" type="search" value="<%= filters.q %>" placeholder="Telecaster, SM58…">
+      </div>
+      <div class="field">
+        <label for="kind">Type</label>
+        <select id="kind" name="kind">
+          <option value="">All</option>
+          <% for (const [k, l] of Object.entries(LISTING_KINDS)) { %><option value="<%= k %>" <%= filters.kind === k ? 'selected' : '' %>><%= l %></option><% } %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="category">Category</label>
+        <select id="category" name="category">
+          <option value="">All categories</option>
+          <% for (const c of LISTING_CATEGORIES) { %><option <%= filters.category === c ? 'selected' : '' %>><%= c %></option><% } %>
+        </select>
+      </div>
+      <div class="field">
+        <label for="town">Town</label>
+        <%- include('../partials/select-town', { selected: filters.town, blank: 'All towns' }) %>
+      </div>
+      <div class="field">
+        <label for="sort">Sort</label>
+        <select id="sort" name="sort">
+          <option value="new" <%= filters.sort === 'new' ? 'selected' : '' %>>Newest</option>
+          <option value="price-asc" <%= filters.sort === 'price-asc' ? 'selected' : '' %>>Price: low to high</option>
+          <option value="price-desc" <%= filters.sort === 'price-desc' ? 'selected' : '' %>>Price: high to low</option>
+        </select>
+      </div>
+      <label class="check"><input type="checkbox" name="sold" value="1" <%= filters.sold ? 'checked' : '' %>> <span>Include sold</span></label>
+      <button class="btn btn-ghost btn-block" type="submit">Apply</button>
+    </form>
+
+    <div>
+      <p class="muted small"><%= listings.length %> listing<%= listings.length === 1 ? '' : 's' %></p>
+      <div class="listing-grid">
+        <% for (const item of listings) { %><%- include('../partials/listing-card', { item }) %><% } %>
+      </div>
+      <% if (!listings.length) { %><p class="empty">Nothing matches. <a href="/market">Clear filters</a>.</p><% } %>
+    </div>
+  </div>
+</section>
+<%- include('../partials/foot') %>

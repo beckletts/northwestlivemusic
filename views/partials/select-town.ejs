@@ -1,0 +1,6 @@
+<select id="<%= locals.id || 'town' %>" name="town" <%= locals.required ? 'required' : '' %>>
+  <option value=""><%= locals.blank || 'Choose a town' %></option>
+  <% for (const t of TOWNS) { %>
+    <option value="<%= t %>" <%= selected === t ? 'selected' : '' %>><%= t %></option>
+  <% } %>
+</select>

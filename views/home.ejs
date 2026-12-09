@@ -1,0 +1,118 @@
+<%- include('partials/head') %>
+<section class="hero">
+  <div class="wrap hero-inner">
+    <div class="hero-copy">
+      <p class="eyebrow">Manchester · Liverpool · Lancashire · Cheshire · Cumbria</p>
+      <h1>The North West's<br><span class="hl">live music</span> noticeboard.</h1>
+      <p class="lead">Find a gig tonight. Book a band for Friday. Fill a support slot, sell that amp gathering dust, and talk shop with the people who make the scene happen.</p>
+      <form class="hero-search" action="/gigs" method="get" role="search">
+        <label class="sr-only" for="hero-q">Search gigs</label>
+        <input id="hero-q" name="q" type="search" placeholder="Band, venue or genre">
+        <label class="sr-only" for="hero-town">Town</label>
+        <%- include('partials/select-town', { id: 'hero-town', selected: '', blank: 'Anywhere in the North West' }) %>
+        <button class="btn" type="submit">Find gigs</button>
+      </form>
+    </div>
+    <ul class="stats" aria-label="Site statistics">
+      <li><strong><%= stats.gigs %></strong><span>upcoming gigs</span></li>
+      <li><strong><%= stats.artists %></strong><span>bands &amp; artists</span></li>
+      <li><strong><%= stats.venues %></strong><span>venues</span></li>
+      <li><strong><%= stats.listings %></strong><span>gear listings</span></li>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap roles">
+  <a class="role" href="<%= locals.currentUser ? '/gigs/new' : '/signup?type=artist' %>">
+    <h2>Bands &amp; artists</h2>
+    <p>Promote your shows, build a profile and find venues and promoters looking for acts.</p>
+    <span class="role-cta">Post your gigs →</span>
+  </a>
+  <a class="role" href="<%= locals.currentUser ? '/board/new?kind=acts-wanted' : '/signup?type=venue' %>">
+    <h2>Venues</h2>
+    <p>List your nights, advertise open slots and get messages from acts that fit your room.</p>
+    <span class="role-cta">Find acts →</span>
+  </a>
+  <a class="role" href="<%= locals.currentUser ? '/board' : '/signup?type=promoter' %>">
+    <h2>Promoters</h2>
+    <p>Build line-ups, scout new talent and push your events to people who actually go to gigs.</p>
+    <span class="role-cta">Start booking →</span>
+  </a>
+  <a class="role" href="/market">
+    <h2>Gear</h2>
+    <p>Buy, sell and swap instruments, amps, PA and studio kit locally. No postage, no fees.</p>
+    <span class="role-cta">Browse gear →</span>
+  </a>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Coming up</h2>
+    <a href="/gigs">All gigs →</a>
+  </div>
+  <% if (gigs.length) { %>
+    <div class="gig-grid">
+      <% for (const gig of gigs) { %><%- include('partials/gig-card', { gig }) %><% } %>
+    </div>
+  <% } else { %>
+    <p class="empty">No gigs listed yet. <a href="/gigs/new">Be the first to post one.</a></p>
+  <% } %>
+</section>
+
+<section class="wrap section two-col">
+  <div>
+    <div class="section-head">
+      <h2>Connect board</h2>
+      <a href="/board">View board →</a>
+    </div>
+    <ul class="stack-list">
+      <% for (const b of board) { %>
+        <li>
+          <span class="pill pill-<%= b.kind %>"><%= BOARD_KINDS[b.kind] %></span>
+          <a href="/board/<%= b.id %>"><%= b.title %></a>
+          <span class="muted small"><%= b.author %><%= b.town ? ` · ${b.town}` : '' %> · <%= timeAgo(b.created_at) %></span>
+        </li>
+      <% } %>
+      <% if (!board.length) { %><li class="empty">Nothing on the board yet.</li><% } %>
+    </ul>
+  </div>
+  <div>
+    <div class="section-head">
+      <h2>On the forum</h2>
+      <a href="/forum">Join in →</a>
+    </div>
+    <ul class="stack-list">
+      <% for (const t of threads) { %>
+        <li>
+          <a href="/forum/t/<%= t.id %>"><%= t.title %></a>
+          <span class="muted small"><%= t.category %> · <%= t.replies %> repl<%= t.replies === 1 ? 'y' : 'ies' %> · <%= timeAgo(t.last_post_at) %></span>
+        </li>
+      <% } %>
+      <% if (!threads.length) { %><li class="empty">No threads yet.</li><% } %>
+    </ul>
+  </div>
+</section>
+
+<section class="wrap section">
+  <div class="section-head">
+    <h2>Fresh gear</h2>
+    <a href="/market">Marketplace →</a>
+  </div>
+  <div class="listing-grid">
+    <% for (const item of listings) { %><%- include('partials/listing-card', { item }) %><% } %>
+  </div>
+  <% if (!listings.length) { %><p class="empty">No gear listed yet.</p><% } %>
+</section>
+
+<% if (!locals.currentUser) { %>
+<section class="wrap section">
+  <div class="cta-band">
+    <div>
+      <h2>Free for everyone on the scene.</h2>
+      <p>Sign up in thirty seconds as a band, venue, promoter or fan.</p>
+    </div>
+    <a class="btn btn-lg" href="/signup">Create your free account</a>
+  </div>
+</section>
+<% } %>
+<%- include('partials/foot') %>

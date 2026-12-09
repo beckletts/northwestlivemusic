@@ -1,0 +1,6 @@
+<% if (locals.errors && errors.length) { %>
+  <div class="flash flash-error" role="alert">
+    <p><strong>Please fix the following:</strong></p>
+    <ul><% for (const e of errors) { %><li><%= e %></li><% } %></ul>
+  </div>
+<% } %>

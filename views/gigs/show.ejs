@@ -1,0 +1,55 @@
+<%- include('../partials/head') %>
+<% const d = dateParts(gig.gig_date); %>
+<section class="wrap page-pad">
+  <p class="crumbs"><a href="/gigs">Gigs</a> / <a href="/gigs?town=<%= encodeURIComponent(gig.town) %>"><%= gig.town %></a></p>
+  <div class="detail">
+    <div class="detail-main">
+      <div class="gig-hero">
+        <div class="gig-date gig-date-lg">
+          <span class="gd-wd"><%= d.weekday %></span>
+          <span class="gd-day"><%= d.day %></span>
+          <span class="gd-mon"><%= d.month %></span>
+        </div>
+        <div>
+          <h1><%= gig.title %></h1>
+          <% if (gig.lineup) { %><p class="lead"><%= gig.lineup %></p><% } %>
+        </div>
+      </div>
+      <% if (gig.genres) { %>
+        <p class="tags"><% for (const t of splitTags(gig.genres)) { %><a class="tag" href="/gigs?q=<%= encodeURIComponent(t) %>"><%= t %></a><% } %></p>
+      <% } %>
+      <% if (gig.description) { %><div class="prose"><%= gig.description %></div><% } %>
+    </div>
+    <aside class="detail-side card">
+      <dl class="facts">
+        <dt>When</dt><dd><%= formatDate(gig.gig_date) %><%= gig.start_time ? `, ${gig.start_time}` : '' %></dd>
+        <dt>Where</dt><dd><%= gig.venue_name %>, <%= gig.town %></dd>
+        <% if (gig.price) { %><dt>Price</dt><dd><%= gig.price %></dd><% } %>
+        <dt>Posted by</dt><dd><a href="/u/<%= gig.user_id %>"><%= gig.poster %></a> <span class="muted small">(<%= ACCOUNT_TYPES[gig.poster_type] %>)</span></dd>
+      </dl>
+      <% if (gig.ticket_url) { %>
+        <a class="btn btn-block" href="<%= gig.ticket_url %>" target="_blank" rel="noopener noreferrer nofollow">Get tickets</a>
+      <% } %>
+      <% if (locals.currentUser && currentUser.id === gig.user_id) { %>
+        <div class="owner-actions">
+          <a class="btn btn-ghost btn-sm" href="/gigs/<%= gig.id %>/edit">Edit</a>
+          <form method="post" action="/gigs/<%= gig.id %>/delete" data-confirm="Delete this gig?">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-danger btn-sm" type="submit">Delete</button>
+          </form>
+        </div>
+      <% } else { %>
+        <a class="btn btn-ghost btn-block" href="/messages/<%= gig.user_id %>?about=<%= encodeURIComponent('Gig: ' + gig.title) %>">Message <%= gig.poster %></a>
+      <% } %>
+    </aside>
+  </div>
+  <% if (more.length) { %>
+    <h2 class="mt">More in <%= gig.town %></h2>
+    <ul class="stack-list">
+      <% for (const g of more) { %>
+        <li><a href="/gigs/<%= g.id %>"><%= g.title %></a> <span class="muted small"><%= formatDate(g.gig_date) %> · <%= g.venue_name %></span></li>
+      <% } %>
+    </ul>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

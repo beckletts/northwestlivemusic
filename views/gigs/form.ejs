@@ -1,0 +1,54 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1><%= title %></h1>
+  <%- include('../partials/errors') %>
+  <form method="post" action="<%= action %>" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="title">Gig title</label>
+      <input id="title" name="title" value="<%= values.title || '' %>" required maxlength="120" placeholder="e.g. The Rusty Gates + support — album launch">
+    </div>
+    <div class="field">
+      <label for="lineup">Line-up</label>
+      <input id="lineup" name="lineup" value="<%= values.lineup || '' %>" maxlength="300" placeholder="Headliner, support acts…">
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="venue_name">Venue</label>
+        <input id="venue_name" name="venue_name" value="<%= values.venue_name || '' %>" required maxlength="120">
+      </div>
+      <div class="field">
+        <label for="town">Town</label>
+        <%- include('../partials/select-town', { selected: values.town || '', required: true }) %>
+      </div>
+    </div>
+    <div class="field-row">
+      <div class="field">
+        <label for="gig_date">Date</label>
+        <input id="gig_date" name="gig_date" type="date" value="<%= values.gig_date || '' %>" required>
+      </div>
+      <div class="field">
+        <label for="start_time">Doors / start</label>
+        <input id="start_time" name="start_time" type="time" value="<%= values.start_time || '' %>">
+      </div>
+      <div class="field">
+        <label for="price">Price</label>
+        <input id="price" name="price" value="<%= values.price || '' %>" maxlength="40" placeholder="£8 adv / Free">
+      </div>
+    </div>
+    <div class="field">
+      <label for="genres">Genres <span class="muted small">(comma separated)</span></label>
+      <input id="genres" name="genres" value="<%= values.genres || '' %>" maxlength="150" placeholder="indie, post-punk">
+    </div>
+    <div class="field">
+      <label for="description">Details</label>
+      <textarea id="description" name="description" rows="6" maxlength="4000"><%= values.description || '' %></textarea>
+    </div>
+    <div class="field">
+      <label for="ticket_url">Ticket link</label>
+      <input id="ticket_url" name="ticket_url" type="url" value="<%= values.ticket_url || '' %>" placeholder="https://">
+    </div>
+    <button class="btn btn-lg" type="submit">Save gig</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>
