@@ -19,7 +19,7 @@ Security basics are built in: scrypt password hashing, HTTP-only session cookies
 ## Tech
 
 - Node.js 22+ with [Express 5](https://expressjs.com/) and [EJS](https://ejs.co/) templates
-- Postgres via [Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/). Locally an embedded Postgres starts automatically, so there is nothing to install.
+- Postgres: hosted on [Neon](https://neon.com) (free plan) for the live site. Locally an embedded Postgres starts automatically, so there is nothing to install.
 - Hosted on Netlify: the Express app runs as a single Netlify Function (`netlify/functions/site.mjs`), and `/public` is served by the CDN.
 - Plain CSS and a small amount of vanilla JS. There is no build step, and every page still works with JavaScript turned off.
 
@@ -47,28 +47,30 @@ npm run seed -- --force  # wipe everything and reseed
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
 | `DB_DIR` | `data/pg` | Where the local embedded Postgres keeps its data (`:memory:` for none). Ignored on Netlify |
-| `NETLIFY_DB_URL` | set by Netlify | Postgres connection string. When present, it is used instead of the local database |
+| `DATABASE_URL` | — | Postgres connection string (the live Neon database). When set, it is used instead of the local database |
 
 ## Deploying (Netlify)
 
-Everything is configured in `netlify.toml`. Push to the branch Netlify builds from, and Netlify will:
+Everything is configured in `netlify.toml`: Netlify publishes `/public` to its CDN and deploys `netlify/functions/site.mjs`, which serves every other URL.
 
-1. Provision the Netlify Database (because `@netlify/database` is a dependency). This needs a credit-based Netlify plan.
-2. Apply any new files in `netlify/database/migrations/` before publishing. A failed migration blocks the publish, and the previous version keeps serving.
-3. Publish `/public` to the CDN and deploy `netlify/functions/site.mjs`, which serves every other URL.
+The database is a free [Neon](https://neon.com) Postgres project. One-off setup:
 
-Schema changes go in a **new** migration file (`netlify database migrations new -d "add something"`). Never edit a migration that has already been deployed.
+1. In Neon, open the project and click **Connect**. Copy the connection string (the pooled one, whose host contains `-pooler`).
+2. In Netlify, go to **Project configuration → Environment variables**. Add `DATABASE_URL` with that value, tick **Contains secret values**, and make sure the scopes include **Functions**.
+3. Redeploy. Environment variable changes only apply to new deploys.
 
-Do not run `npm run seed` against the live database. It refuses to when `NETLIFY_DB_URL` is set, because the demo accounts share a known password.
+Tables are created automatically: on its first request, the app applies any files in `migrations/` that have not run yet, and records them in `schema_migrations`. For schema changes, add a **new** file with a later timestamp prefix, e.g. `migrations/20270115120000_add_gig_photos.sql`. Never edit a migration that has already been deployed.
+
+Do not run `npm run seed` against the live database. It refuses to when `DATABASE_URL` is set, because the demo accounts share a known password.
 
 ## Project layout
 
 ```
 server.js            local entry point
 netlify/functions/   Netlify Function that runs the app
-netlify/database/    Postgres migrations (applied by Netlify on deploy)
+migrations/          SQL schema changes, applied automatically in order
 src/app.js           Express setup, security headers, route mounting
-src/db.js            Postgres access (Netlify Database, or embedded locally)
+src/db.js            Postgres access (Neon live, embedded locally) and migration runner
 src/auth.js          passwords, sessions, CSRF, flash messages, rate limit
 src/helpers.js       formatting and validation helpers
 src/constants.js     towns, account types, categories

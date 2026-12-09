@@ -19,7 +19,6 @@
   "homepage": "https://github.com/beckletts/northwestlivemusic#readme",
   "dependencies": {
     "@netlify/aws-lambda-compat": "^2.0.4",
-    "@netlify/database": "^2.0.4",
     "ejs": "^7.0.2",
     "express": "^5.3.0",
     "pg": "^8.23.1",

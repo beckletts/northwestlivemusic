@@ -1,6 +1,6 @@
 -- North West Live Music: initial schema.
--- Applied automatically by Netlify on deploy. Never edit after it has been applied;
--- add a new migration instead.
+-- Applied automatically by the app on first connect (see src/db.js).
+-- Never edit a migration after it has been deployed; add a new file instead.
 
 CREATE TABLE users (
   id            SERIAL PRIMARY KEY,

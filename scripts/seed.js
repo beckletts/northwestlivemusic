@@ -9,8 +9,8 @@ const { get, tx, close } = require('../src/db');
 const { hashPassword } = require('../src/auth');
 
 async function main() {
-  if (process.env.NETLIFY_DB_URL) {
-    console.error('Refusing to seed: NETLIFY_DB_URL is set. Demo accounts with a shared password must not go on the live site.');
+  if (process.env.DATABASE_URL) {
+    console.error('Refusing to seed: DATABASE_URL is set (that is the live database). Demo accounts with a shared password must not go on the live site.');
     process.exitCode = 1;
     return;
   }
