@@ -451,3 +451,38 @@ test('reports, admin review, remove, ban and unban', async () => {
     delete process.env.ADMIN_EMAILS;
   }
 });
+
+test('analytics: counts real visits only, stats are admin-only', async () => {
+  const browser = { 'user-agent': 'Mozilla/5.0 (Macintosh) Safari/605.1.15' };
+  const visitor = client();
+  await visitor.get('/', { ...browser, referer: 'https://www.facebook.com/groups/nwmusic' });
+  await visitor.get('/gigs', { ...browser, referer: 'http://127.0.0.1/' });
+  await client().get('/', { 'user-agent': 'Mozilla/5.0 (compatible; Googlebot/2.1)', referer: 'https://bot-referrer.example/' });
+  await client().get('/wp-login.php', { ...browser, referer: 'https://junk-referrer.example/' });
+
+  const admin = await signup('fan', 'Stats Admin');
+  process.env.ADMIN_EMAILS = admin.email;
+  try {
+    assert.equal((await visitor.get('/admin/stats')).res.status, 302);
+    const someone = await signup();
+    assert.equal((await someone.c.get('/admin/stats')).res.status, 403);
+
+    for (const range of ['7', '30', '90', 'nonsense']) {
+      const page = await admin.c.get(`/admin/stats?range=${range}`);
+      assert.equal(page.res.status, 200, range);
+      assert.match(page.text, /Visitors per day/);
+      assert.match(page.text, /<svg viewBox/);
+      assert.match(page.text, /facebook\.com/, 'external referrer recorded without www.');
+      assert.doesNotMatch(page.text, /bot-referrer\.example/, 'bots are ignored');
+      assert.doesNotMatch(page.text, /junk-referrer\.example/, 'unknown paths are ignored');
+      assert.doesNotMatch(page.text, /127\.0\.0\.1/, 'own site is not a referrer');
+    }
+    // Most-viewed lists name the item.
+    const gig = (await admin.c.post('/gigs/new', { title: 'Popular Night', venue_name: 'Band on the Wall', town: 'Manchester', gig_date: futureDate() }))
+      .res.headers.get('location');
+    await client().get(gig, browser);
+    assert.match((await admin.c.get('/admin/stats')).text, /Popular Night/);
+  } finally {
+    delete process.env.ADMIN_EMAILS;
+  }
+});

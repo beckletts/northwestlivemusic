@@ -448,3 +448,35 @@ a.tag:hover { border-color: var(--accent); text-decoration: none; }
 .admin-table form { display: flex; gap: .5rem; align-items: center; }
 .admin-box { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-top: .6rem; }
 .admin-box form { display: inline; }
+
+/* Admin stats */
+.stats-page .card { margin-bottom: 1rem; }
+.stats-page h2 { font-size: 1.15rem; margin-bottom: .2rem; }
+.stats-page h3 { font-size: 1rem; margin-bottom: .6rem; }
+.stats-filter { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: 1.2rem; }
+.stat-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .8rem; margin-bottom: 1rem; }
+.stat-tiles.compact { margin: .8rem 0 0; }
+.stat-tile { display: grid; gap: .15rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: .9rem 1rem; color: var(--text); }
+.stat-tiles.compact .stat-tile { background: var(--bg-2); }
+a.stat-tile:hover { border-color: var(--accent); text-decoration: none; }
+.stat-num { font-size: 1.7rem; font-weight: 750; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.stat-label { color: var(--muted); font-size: .85rem; }
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 1rem; }
+.stats-grid.four { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+.stats-grid > .card { margin-bottom: 0; }
+.stats-grid + .card, .stats-grid + .stats-grid { margin-top: 1rem; }
+.chart { display: block; width: 100%; height: auto; margin-top: .6rem; overflow: visible; }
+.ch-grid { stroke: var(--border); stroke-width: 1; }
+.ch-base { stroke: #4a5163; }
+.ch-tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.ch-label { fill: var(--text); font-size: 13px; }
+.ch-value { fill: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; }
+.ch-fill { fill: var(--accent); }
+.ch-hit { fill: transparent; }
+.ch-bar:hover .ch-fill { fill: #ff8a5c; }
+.ch-bar:hover .ch-hit { fill: rgba(255, 255, 255, .04); }
+.chart-table { margin-top: .8rem; }
+.chart-table summary { cursor: pointer; color: var(--accent-2); font-size: .9rem; }
+.chart-table table { margin-top: .6rem; }
+.top-list { margin: 0; padding-left: 1.2rem; display: grid; gap: .35rem; }
+@media (forced-colors: active) { .ch-fill { fill: CanvasText; } }

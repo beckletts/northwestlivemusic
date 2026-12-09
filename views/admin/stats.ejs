@@ -1,0 +1,103 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad stats-page">
+  <p class="eyebrow">Admin</p>
+  <h1>Stats</h1>
+  <p class="admin-tabs"><a class="chip" href="/admin">Open reports</a> <a class="chip active" href="/admin/stats">Stats</a> <a class="chip" href="/admin/users">Members</a></p>
+
+  <div class="stats-filter" role="group" aria-label="Date range">
+    <% for (const [k, l] of Object.entries(RANGES)) { %>
+      <a class="chip <%= Number(k) === range ? 'active' : '' %>" href="/admin/stats?range=<%= k %>" <%- Number(k) === range ? 'aria-current="true"' : '' %>><%= l %></a>
+    <% } %>
+  </div>
+
+  <div class="stat-tiles">
+    <div class="stat-tile"><span class="stat-num"><%= tiles.visitorsToday.toLocaleString('en-GB') %></span><span class="stat-label">Visitors today</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.avgVisitors.toLocaleString('en-GB') %></span><span class="stat-label">Visitors a day (average)</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.views.toLocaleString('en-GB') %></span><span class="stat-label">Page views</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.newMembers.toLocaleString('en-GB') %></span><span class="stat-label">New members</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.members.toLocaleString('en-GB') %></span><span class="stat-label">Members in total</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.upcomingGigs.toLocaleString('en-GB') %></span><span class="stat-label">Upcoming gigs</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.activeListings.toLocaleString('en-GB') %></span><span class="stat-label">Gear listings live</span></div>
+    <a class="stat-tile" href="/admin"><span class="stat-num"><%= tiles.openReports.toLocaleString('en-GB') %></span><span class="stat-label">Open reports</span></a>
+  </div>
+
+  <div class="card chart-card">
+    <h2>Visitors per day</h2>
+    <p class="muted small">Hover a bar for the day's page views. Your own visits as an admin aren't counted.</p>
+    <%- visitorsChart %>
+    <details class="chart-table">
+      <summary>Show as a table</summary>
+      <table class="admin-table">
+        <thead><tr><th>Day</th><th>Visitors</th><th>Page views</th><th>New members</th></tr></thead>
+        <tbody>
+          <% for (const s of [...series].reverse()) { %>
+            <tr><td><%= s.label %></td><td><%= s.visitors %></td><td><%= s.views %></td><td><%= s.signups %></td></tr>
+          <% } %>
+        </tbody>
+      </table>
+    </details>
+  </div>
+
+  <div class="card chart-card">
+    <h2>New members per day</h2>
+    <%- signupsChart %>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card chart-card">
+      <h2>Where people go</h2>
+      <p class="muted small">Page views by section</p>
+      <% if (sections.length) { %><%- sectionsChart %><% } else { %><p class="muted">No visits recorded yet.</p><% } %>
+    </div>
+    <div class="card chart-card">
+      <h2>Members by type</h2>
+      <%- typesChart %>
+    </div>
+  </div>
+
+  <div class="stats-grid">
+    <div class="card">
+      <h2>How people find the site</h2>
+      <p class="muted small">Other websites that sent visitors. Visits from apps, bookmarks or typed-in addresses don't show here.</p>
+      <% if (refs.length) { %>
+        <table class="admin-table"><thead><tr><th>Website</th><th>Visits</th></tr></thead><tbody>
+          <% for (const r of refs) { %><tr><td><%= r.host %></td><td><%= r.n %></td></tr><% } %>
+        </tbody></table>
+      <% } else { %><p class="muted">None yet.</p><% } %>
+    </div>
+    <div class="card">
+      <h2>Members' towns</h2>
+      <% if (towns.length) { %>
+        <table class="admin-table"><thead><tr><th>Town</th><th>Members</th></tr></thead><tbody>
+          <% for (const t of towns) { %><tr><td><%= t.town %></td><td><%= t.n %></td></tr><% } %>
+        </tbody></table>
+      <% } else { %><p class="muted">No towns set yet.</p><% } %>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Activity in this period</h2>
+    <div class="stat-tiles compact">
+      <% for (const [label, n] of [['Gigs posted', activity.gigs], ['Gear listed', activity.listings], ['Board posts', activity.board], ['Forum threads', activity.threads], ['Forum posts', activity.posts], ['Messages sent', activity.messages], ['Reports', activity.reports]]) { %>
+        <div class="stat-tile"><span class="stat-num"><%= Number(n).toLocaleString('en-GB') %></span><span class="stat-label"><%= label %></span></div>
+      <% } %>
+    </div>
+  </div>
+
+  <h2 class="mt">Most viewed</h2>
+  <div class="stats-grid four">
+    <% for (const [heading, rows] of Object.entries(top)) { %>
+      <div class="card">
+        <h3><%= heading %></h3>
+        <% if (rows.length) { %>
+          <ol class="top-list small">
+            <% for (const r of rows) { %><li><a href="<%= r.url %>"><%= r.name %></a> <span class="muted"><%= r.n %></span></li><% } %>
+          </ol>
+        <% } else { %><p class="muted small">No views yet.</p><% } %>
+      </div>
+    <% } %>
+  </div>
+
+  <p class="muted small mt">These stats use no cookies and store nothing that identifies a visitor. A visitor is counted once per day per device; the same person on two days counts twice.</p>
+</section>
+<%- include('../partials/foot') %>

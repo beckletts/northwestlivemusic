@@ -49,6 +49,7 @@ function createApp() {
   app.use(express.json({ limit: '20kb' }));
   app.use(sessionMiddleware);
   app.use(csrfProtection);
+  app.use(require('./analytics').trackPageView);
 
   app.use('/', require('./routes/main'));
   app.use('/', require('./routes/auth'));
