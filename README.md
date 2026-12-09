@@ -18,25 +18,26 @@ Security basics are built in: scrypt password hashing, HTTP-only session cookies
 
 ## Tech
 
-- Node.js 22.13+ with [Express 5](https://expressjs.com/) and [EJS](https://ejs.co/) templates
-- SQLite through Node's built-in `node:sqlite`, so there are no native modules to compile
+- Node.js 22+ with [Express 5](https://expressjs.com/) and [EJS](https://ejs.co/) templates
+- Postgres via [Netlify Database](https://docs.netlify.com/build/data-and-storage/netlify-database/). Locally an embedded Postgres starts automatically, so there is nothing to install.
+- Hosted on Netlify: the Express app runs as a single Netlify Function (`netlify/functions/site.mjs`), and `/public` is served by the CDN.
 - Plain CSS and a small amount of vanilla JS. There is no build step, and every page still works with JavaScript turned off.
 
 ## Getting started
 
 ```bash
 npm install
-npm run seed     # optional: fictional demo bands, venues, gigs, gear and forum threads
+npm run seed     # optional, local only: fictional demo bands, venues, gigs, gear and forum threads
 npm start        # http://localhost:3000
 ```
 
-Demo accounts all use the password `password123`, e.g. `rustygates@example.com` (band), `amberroom@example.com` (venue), `northbound@example.com` (promoter).
+Local data is kept in `data/pg/`. Demo accounts all use the password `password123`, e.g. `rustygates@example.com` (band), `amberroom@example.com` (venue), `northbound@example.com` (promoter).
 
 Other commands:
 
 ```bash
 npm run dev            # restart automatically on file changes
-npm test               # integration tests (in-memory database)
+npm test               # integration tests (in-memory Postgres)
 npm run seed -- --force  # wipe everything and reseed
 ```
 
@@ -45,24 +46,29 @@ npm run seed -- --force  # wipe everything and reseed
 | Variable | Default | Purpose |
 | --- | --- | --- |
 | `PORT` | `3000` | HTTP port |
-| `DB_FILE` | `data/nwlm.sqlite` | SQLite database path |
-| `NODE_ENV` | — | Set to `production` to mark cookies `Secure` (requires HTTPS) |
+| `DB_DIR` | `data/pg` | Where the local embedded Postgres keeps its data (`:memory:` for none). Ignored on Netlify |
+| `NETLIFY_DB_URL` | set by Netlify | Postgres connection string. When present, it is used instead of the local database |
 
-## Deploying
+## Deploying (Netlify)
 
-The app is a single Node process with a single SQLite file, so any host that runs Node and has a persistent disk will work (a small VPS, Render or Railway with a volume, Fly.io with a volume, etc.):
+Everything is configured in `netlify.toml`. Push to the branch Netlify builds from, and Netlify will:
 
-1. `npm ci --omit=dev`
-2. Set `NODE_ENV=production`, plus `DB_FILE` pointing at the persistent disk.
-3. `npm start` behind an HTTPS reverse proxy (e.g. Caddy or nginx).
-4. Back up the `.sqlite` file regularly.
+1. Provision the Netlify Database (because `@netlify/database` is a dependency). This needs a credit-based Netlify plan.
+2. Apply any new files in `netlify/database/migrations/` before publishing. A failed migration blocks the publish, and the previous version keeps serving.
+3. Publish `/public` to the CDN and deploy `netlify/functions/site.mjs`, which serves every other URL.
+
+Schema changes go in a **new** migration file (`netlify database migrations new -d "add something"`). Never edit a migration that has already been deployed.
+
+Do not run `npm run seed` against the live database. It refuses to when `NETLIFY_DB_URL` is set, because the demo accounts share a known password.
 
 ## Project layout
 
 ```
-server.js            entry point
+server.js            local entry point
+netlify/functions/   Netlify Function that runs the app
+netlify/database/    Postgres migrations (applied by Netlify on deploy)
 src/app.js           Express setup, security headers, route mounting
-src/db.js            schema and forum categories
+src/db.js            Postgres access (Netlify Database, or embedded locally)
 src/auth.js          passwords, sessions, CSRF, flash messages, rate limit
 src/helpers.js       formatting and validation helpers
 src/constants.js     towns, account types, categories

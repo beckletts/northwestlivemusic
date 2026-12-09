@@ -4,10 +4,10 @@
   "description": "Gig listings, band/venue directory, connect board, gear marketplace, forum and messaging for the North West music scene.",
   "main": "server.js",
   "scripts": {
-    "start": "node --no-warnings=ExperimentalWarning server.js",
-    "dev": "node --no-warnings=ExperimentalWarning --watch server.js",
-    "seed": "node --no-warnings=ExperimentalWarning scripts/seed.js",
-    "test": "node --no-warnings=ExperimentalWarning --test \"test/**/*.test.js\""
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "seed": "node scripts/seed.js",
+    "test": "node --test --test-concurrency=1 \"test/**/*.test.js\""
   },
   "repository": {
     "type": "git",
@@ -18,11 +18,18 @@
   },
   "homepage": "https://github.com/beckletts/northwestlivemusic#readme",
   "dependencies": {
+    "@netlify/aws-lambda-compat": "^2.0.4",
+    "@netlify/database": "^2.0.4",
     "ejs": "^7.0.2",
-    "express": "^5.3.0"
+    "express": "^5.3.0",
+    "pg": "^8.23.1",
+    "serverless-http": "^4.0.0"
   },
   "private": true,
   "engines": {
-    "node": ">=22.13"
+    "node": ">=22"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "^1.0.2"
   }
 }

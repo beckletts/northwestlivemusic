@@ -1,143 +1,119 @@
 'use strict';
 
-const path = require('node:path');
+/**
+ * Postgres access via Netlify Database.
+ *
+ * On Netlify, @netlify/database connects to the site's database automatically.
+ * Locally (no NETLIFY_DB_URL), an embedded Postgres from @netlify/database-dev is
+ * started and the migrations in netlify/database/migrations are applied to it.
+ *
+ * Queries use `?` placeholders, converted to Postgres `$1, $2…` here.
+ */
 const fs = require('node:fs');
-const { DatabaseSync } = require('node:sqlite');
+const path = require('node:path');
+const pg = require('pg');
+const { getDatabase } = require('@netlify/database');
 
-const DB_FILE = process.env.DB_FILE || path.join(__dirname, '..', 'data', 'nwlm.sqlite');
+const MIGRATIONS_DIR = [
+  path.join(__dirname, '..', 'netlify', 'database', 'migrations'),
+  path.join(process.cwd(), 'netlify', 'database', 'migrations'),
+].find((dir) => fs.existsSync(dir)) || path.join(__dirname, '..', 'netlify', 'database', 'migrations');
 
-if (DB_FILE !== ':memory:') {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
+// COUNT(*) and BIGINT come back as strings by default; numbers are what the app expects.
+const types = {
+  getTypeParser(oid, format) {
+    if (oid === 20) return (v) => (v === null ? null : Number(v));
+    return pg.types.getTypeParser(oid, format);
+  },
+};
+
+let ready;
+let localServer;
+
+async function connect() {
+  let missing;
+  try {
+    return getDatabase();
+  } catch (err) {
+    if (err.name !== 'MissingDatabaseConnectionError') throw err;
+    missing = err;
+  }
+  // Local development and tests: embedded Postgres. The module name is held in a
+  // variable so the Netlify function bundler does not bundle it; it is a dev
+  // dependency, so on the live site this import fails and the real error is shown.
+  const devModule = '@netlify/database-dev';
+  let NetlifyDB;
+  try {
+    ({ NetlifyDB } = await import(devModule));
+  } catch {
+    throw missing;
+  }
+  const memory = process.env.DB_DIR === ':memory:';
+  localServer = new NetlifyDB({
+    directory: memory ? undefined : process.env.DB_DIR || path.join(path.dirname(path.dirname(MIGRATIONS_DIR)), '..', 'data', 'pg'),
+    logger: () => {},
+  });
+  const connectionString = await localServer.start();
+  await localServer.applyMigrations(MIGRATIONS_DIR);
+  return getDatabase({ connectionString });
 }
 
-const db = new DatabaseSync(DB_FILE);
-db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+function db() {
+  if (!ready) {
+    ready = connect().catch((err) => {
+      ready = undefined;
+      throw err;
+    });
+  }
+  return ready;
+}
 
-db.exec(`
-CREATE TABLE IF NOT EXISTS users (
-  id            INTEGER PRIMARY KEY AUTOINCREMENT,
-  email         TEXT NOT NULL UNIQUE COLLATE NOCASE,
-  password_hash TEXT NOT NULL,
-  display_name  TEXT NOT NULL,
-  account_type  TEXT NOT NULL CHECK (account_type IN ('artist','venue','promoter','fan')),
-  town          TEXT NOT NULL DEFAULT '',
-  genres        TEXT NOT NULL DEFAULT '',
-  bio           TEXT NOT NULL DEFAULT '',
-  website       TEXT NOT NULL DEFAULT '',
-  capacity      INTEGER,
-  created_at    TEXT NOT NULL DEFAULT (datetime('now'))
-);
+function toPg(sql) {
+  let i = 0;
+  return sql.replace(/\?/g, () => `$${++i}`);
+}
 
-CREATE TABLE IF NOT EXISTS sessions (
-  token      TEXT PRIMARY KEY,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  expires_at INTEGER NOT NULL
-);
+function makeRunner(executor) {
+  const all = async (sql, params = []) => {
+    const result = await executor.query({ text: toPg(sql), values: params, types });
+    // Belt and braces for drivers that ignore per-query type parsers.
+    const bigints = (result.fields || []).filter((f) => f.dataTypeID === 20).map((f) => f.name);
+    if (bigints.length) {
+      for (const row of result.rows) {
+        for (const k of bigints) if (typeof row[k] === 'string') row[k] = Number(row[k]);
+      }
+    }
+    return result.rows;
+  };
+  const get = async (sql, params = []) => (await all(sql, params))[0];
+  return { all, get, run: all };
+}
 
-CREATE TABLE IF NOT EXISTS gigs (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title       TEXT NOT NULL,
-  lineup      TEXT NOT NULL DEFAULT '',
-  venue_name  TEXT NOT NULL,
-  town        TEXT NOT NULL,
-  gig_date    TEXT NOT NULL,
-  start_time  TEXT NOT NULL DEFAULT '',
-  price       TEXT NOT NULL DEFAULT '',
-  genres      TEXT NOT NULL DEFAULT '',
-  description TEXT NOT NULL DEFAULT '',
-  ticket_url  TEXT NOT NULL DEFAULT '',
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
-CREATE INDEX IF NOT EXISTS gigs_date ON gigs(gig_date);
+const runner = makeRunner({ query: async (cfg) => (await db()).pool.query(cfg) });
 
-CREATE TABLE IF NOT EXISTS board_posts (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind       TEXT NOT NULL CHECK (kind IN ('acts-wanted','gig-wanted','member-wanted','services')),
-  title      TEXT NOT NULL,
-  town       TEXT NOT NULL DEFAULT '',
-  genres     TEXT NOT NULL DEFAULT '',
-  body       TEXT NOT NULL,
-  closed     INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS listings (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  kind        TEXT NOT NULL CHECK (kind IN ('sale','wanted','swap')),
-  category    TEXT NOT NULL,
-  title       TEXT NOT NULL,
-  price_pence INTEGER,
-  condition   TEXT NOT NULL DEFAULT '',
-  town        TEXT NOT NULL DEFAULT '',
-  description TEXT NOT NULL DEFAULT '',
-  image_url   TEXT NOT NULL DEFAULT '',
-  status      TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','sold')),
-  created_at  TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS forum_categories (
-  id          INTEGER PRIMARY KEY AUTOINCREMENT,
-  slug        TEXT NOT NULL UNIQUE,
-  name        TEXT NOT NULL,
-  description TEXT NOT NULL DEFAULT '',
-  position    INTEGER NOT NULL DEFAULT 0
-);
-
-CREATE TABLE IF NOT EXISTS forum_threads (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  category_id  INTEGER NOT NULL REFERENCES forum_categories(id) ON DELETE CASCADE,
-  user_id      INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  title        TEXT NOT NULL,
-  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-  last_post_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS forum_posts (
-  id         INTEGER PRIMARY KEY AUTOINCREMENT,
-  thread_id  INTEGER NOT NULL REFERENCES forum_threads(id) ON DELETE CASCADE,
-  user_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  body       TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);
-
-CREATE TABLE IF NOT EXISTS messages (
-  id           INTEGER PRIMARY KEY AUTOINCREMENT,
-  sender_id    INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  recipient_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  body         TEXT NOT NULL,
-  created_at   TEXT NOT NULL DEFAULT (datetime('now')),
-  read_at      TEXT
-);
-CREATE INDEX IF NOT EXISTS messages_pair ON messages(sender_id, recipient_id);
-CREATE INDEX IF NOT EXISTS messages_recipient ON messages(recipient_id, read_at);
-`);
-
-const categories = [
-  ['general', 'General Chat', 'Anything and everything about the North West music scene.', 1],
-  ['gig-talk', 'Gig Talk', 'Shows you have been to, shows you are going to, reviews and recommendations.', 2],
-  ['gear-talk', 'Gear Talk', 'Amps, pedals, PA, recording setups and repairs.', 3],
-  ['venues-promoters', 'Venues & Promoters', 'Booking, door splits, backline and the business side of gigging.', 4],
-  ['collaborations', 'Collaborations', 'Find bandmates, session players, producers and side projects.', 5],
-  ['feedback', 'Site Feedback', 'Ideas and bug reports for North West Live Music.', 6],
-];
-const insertCat = db.prepare(
-  'INSERT OR IGNORE INTO forum_categories (slug, name, description, position) VALUES (?, ?, ?, ?)'
-);
-for (const c of categories) insertCat.run(...c);
-
-function tx(fn) {
-  db.exec('BEGIN');
+/** Run `fn` inside a transaction; it receives { all, get, run } bound to one connection. */
+async function tx(fn) {
+  const client = await (await db()).pool.connect();
   try {
-    const out = fn();
-    db.exec('COMMIT');
+    await client.query('BEGIN');
+    const out = await fn(makeRunner(client));
+    await client.query('COMMIT');
     return out;
   } catch (err) {
-    db.exec('ROLLBACK');
+    await client.query('ROLLBACK').catch(() => {});
     throw err;
+  } finally {
+    client.release();
   }
 }
 
-module.exports = { db, tx };
+async function close() {
+  if (!ready) return;
+  const conn = await ready.catch(() => null);
+  ready = undefined;
+  if (conn) await conn.pool.end().catch(() => {});
+  if (localServer) await localServer.stop().catch(() => {});
+  localServer = undefined;
+}
+
+module.exports = { ...runner, tx, db, close, MIGRATIONS_DIR };

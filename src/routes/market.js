@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { db } = require('../db');
+const { all, get, run } = require('../db');
 const { TOWNS, LISTING_KINDS, LISTING_CATEGORIES, CONDITIONS } = require('../constants');
 const { clean, isHttpUrl, parsePrice, likeTerm, numericParam } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
@@ -11,7 +11,7 @@ router.param('id', numericParam);
 
 const options = { TOWNS, LISTING_KINDS, LISTING_CATEGORIES, CONDITIONS };
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const filters = {
     q: clean(req.query.q, 100),
     kind: LISTING_KINDS[req.query.kind] ? req.query.kind : '',
@@ -27,22 +27,22 @@ router.get('/', (req, res) => {
   if (filters.category) { where.push('l.category = ?'); params.push(filters.category); }
   if (filters.town) { where.push('l.town = ?'); params.push(filters.town); }
   if (filters.q) {
-    where.push("(l.title LIKE ? ESCAPE '\\' OR l.description LIKE ? ESCAPE '\\')");
+    where.push("(l.title ILIKE ? ESCAPE '\\' OR l.description ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);
     params.push(t, t);
   }
   const order = {
     new: 'l.created_at DESC, l.id DESC',
-    'price-asc': 'l.price_pence IS NULL, l.price_pence ASC',
-    'price-desc': 'l.price_pence DESC',
+    'price-asc': 'l.price_pence ASC NULLS LAST',
+    'price-desc': 'l.price_pence DESC NULLS LAST',
   }[filters.sort];
-  const listings = db.prepare(`
+  const listings = await all(`
     SELECT l.*, u.display_name AS seller
     FROM listings l JOIN users u ON u.id = l.user_id
     ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
     ORDER BY ${order}
     LIMIT 200
-  `).all(...params);
+  `, params);
   res.render('market/index', { title: 'Gear marketplace', listings, filters, ...options });
 });
 
@@ -68,81 +68,85 @@ function validateListing(v) {
   if (!TOWNS.includes(v.town)) errors.push('Choose your town so buyers know where the item is.');
   const pence = parsePrice(v.price);
   if (Number.isNaN(pence)) errors.push('Price should be a number, e.g. 250 or 249.99');
+  else if (pence !== null && pence > 100000000) errors.push('Price must be under £1,000,000.');
   if (v.kind === 'sale' && pence === null) errors.push('Add a price for items for sale (0 for free).');
   if (!isHttpUrl(v.image_url)) errors.push('Photo link must start with http:// or https://');
   return { errors, pence };
 }
 
-router.get('/new', requireLogin, (req, res) => {
-  const me = db.prepare('SELECT town FROM users WHERE id = ?').get(req.user.id);
+const listingValues = (v, pence) => [v.kind, v.category, v.title, pence, v.condition, v.town, v.description, v.image_url];
+
+router.get('/new', requireLogin, async (req, res) => {
+  const me = await get('SELECT town FROM users WHERE id = ?', [req.user.id]);
   res.render('market/form', { title: 'List an item', values: { kind: 'sale', town: me.town }, errors: [], action: '/market/new', ...options });
 });
 
-router.post('/new', requireLogin, (req, res) => {
+router.post('/new', requireLogin, async (req, res) => {
   const values = listingForm(req.body);
   const { errors, pence } = validateListing(values);
   if (errors.length) return res.status(400).render('market/form', { title: 'List an item', values, errors, action: '/market/new', ...options });
-  const info = db.prepare(`
+  const item = await get(`
     INSERT INTO listings (user_id, kind, category, title, price_pence, condition, town, description, image_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `).run(req.user.id, values.kind, values.category, values.title, pence, values.condition, values.town, values.description, values.image_url);
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+  `, [req.user.id, ...listingValues(values, pence)]);
   setFlash(res, 'success', 'Your listing is live.');
-  res.redirect(`/market/${info.lastInsertRowid}`);
+  res.redirect(`/market/${item.id}`);
 });
 
-function loadOwn(req, res) {
-  const item = db.prepare('SELECT * FROM listings WHERE id = ?').get(Number(req.params.id));
+async function loadOwn(req, res) {
+  const item = await get('SELECT * FROM listings WHERE id = ?', [Number(req.params.id)]);
   if (!item) { res.status(404).render('error', { title: 'Not found', message: 'That listing does not exist.' }); return null; }
   if (item.user_id !== req.user.id) { res.status(403).render('error', { title: 'Forbidden', message: 'You can only change your own listings.' }); return null; }
   return item;
 }
 
-router.get('/:id', (req, res) => {
-  const item = db.prepare(`
+router.get('/:id', async (req, res) => {
+  const item = await get(`
     SELECT l.*, u.display_name AS seller, u.town AS seller_town, u.created_at AS seller_since
     FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = ?
-  `).get(Number(req.params.id));
+  `, [Number(req.params.id)]);
   if (!item) return res.status(404).render('error', { title: 'Not found', message: 'That listing does not exist.' });
-  const related = db.prepare(`
+  const related = await all(`
     SELECT id, title, price_pence, kind, town, image_url, category FROM listings
     WHERE category = ? AND id != ? AND status = 'active' ORDER BY created_at DESC LIMIT 4
-  `).all(item.category, item.id);
+  `, [item.category, item.id]);
   res.render('market/show', { title: item.title, item, related });
 });
 
-router.get('/:id/edit', requireLogin, (req, res) => {
-  const item = loadOwn(req, res);
+router.get('/:id/edit', requireLogin, async (req, res) => {
+  const item = await loadOwn(req, res);
   if (!item) return;
   const values = { ...item, price: item.price_pence === null ? '' : (item.price_pence / 100).toString() };
   res.render('market/form', { title: 'Edit listing', values, errors: [], action: `/market/${item.id}/edit`, ...options });
 });
 
-router.post('/:id/edit', requireLogin, (req, res) => {
-  const item = loadOwn(req, res);
+router.post('/:id/edit', requireLogin, async (req, res) => {
+  const item = await loadOwn(req, res);
   if (!item) return;
   const values = listingForm(req.body);
   const { errors, pence } = validateListing(values);
   if (errors.length) return res.status(400).render('market/form', { title: 'Edit listing', values, errors, action: `/market/${item.id}/edit`, ...options });
-  db.prepare(`
-    UPDATE listings SET kind=?, category=?, title=?, price_pence=?, condition=?, town=?, description=?, image_url=? WHERE id=?
-  `).run(values.kind, values.category, values.title, pence, values.condition, values.town, values.description, values.image_url, item.id);
+  await run(
+    'UPDATE listings SET kind=?, category=?, title=?, price_pence=?, condition=?, town=?, description=?, image_url=? WHERE id=?',
+    [...listingValues(values, pence), item.id],
+  );
   setFlash(res, 'success', 'Listing updated.');
   res.redirect(`/market/${item.id}`);
 });
 
-router.post('/:id/status', requireLogin, (req, res) => {
-  const item = loadOwn(req, res);
+router.post('/:id/status', requireLogin, async (req, res) => {
+  const item = await loadOwn(req, res);
   if (!item) return;
   const status = req.body.status === 'sold' ? 'sold' : 'active';
-  db.prepare('UPDATE listings SET status = ? WHERE id = ?').run(status, item.id);
+  await run('UPDATE listings SET status = ? WHERE id = ?', [status, item.id]);
   setFlash(res, 'success', status === 'sold' ? 'Marked as sold. Nice one!' : 'Listing re-activated.');
   res.redirect(`/market/${item.id}`);
 });
 
-router.post('/:id/delete', requireLogin, (req, res) => {
-  const item = loadOwn(req, res);
+router.post('/:id/delete', requireLogin, async (req, res) => {
+  const item = await loadOwn(req, res);
   if (!item) return;
-  db.prepare('DELETE FROM listings WHERE id = ?').run(item.id);
+  await run('DELETE FROM listings WHERE id = ?', [item.id]);
   setFlash(res, 'info', 'Listing deleted.');
   res.redirect('/market');
 });

@@ -1,15 +1,34 @@
 'use strict';
 
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
-const { sessionMiddleware, csrfProtection, purgeExpiredSessions } = require('./auth');
+const ejs = require('ejs');
+const { sessionMiddleware, csrfProtection } = require('./auth');
 const { viewHelpers } = require('./helpers');
+
+/**
+ * Templates are read from disk at runtime. Inside a Netlify Function the code is
+ * bundled, so look in the usual places instead of trusting __dirname alone.
+ */
+function findDir(name) {
+  const candidates = [
+    process.env[`${name.toUpperCase()}_DIR`],
+    path.join(__dirname, '..', name),
+    path.join(process.cwd(), name),
+    path.join(__dirname, name),
+    path.join(__dirname, '..', '..', name),
+    path.join(__dirname, '..', '..', '..', name),
+  ].filter(Boolean);
+  return candidates.find((dir) => fs.existsSync(path.join(dir))) || candidates[1];
+}
 
 function createApp() {
   const app = express();
+  app.engine('ejs', ejs.__express);
   app.set('view engine', 'ejs');
-  app.set('views', path.join(__dirname, '..', 'views'));
-  app.set('trust proxy', 'loopback');
+  app.set('views', findDir('views'));
+  app.set('trust proxy', process.env.TRUST_PROXY === '1' ? true : 'loopback');
   app.disable('x-powered-by');
   Object.assign(app.locals, viewHelpers);
 
@@ -23,7 +42,8 @@ function createApp() {
     next();
   });
 
-  app.use(express.static(path.join(__dirname, '..', 'public'), { maxAge: '1h' }));
+  // On Netlify the CDN serves /public before requests reach the function.
+  app.use(express.static(findDir('public'), { maxAge: '1h' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   app.use(express.json({ limit: '20kb' }));
   app.use(sessionMiddleware);
@@ -44,11 +64,12 @@ function createApp() {
   // eslint-disable-next-line no-unused-vars
   app.use((err, req, res, next) => {
     console.error(err);
+    if (err.type === 'entity.too.large') {
+      return res.status(413).render('error', { title: 'Too long', message: 'That was too much text to send in one go.' });
+    }
     res.status(500).render('error', { title: 'Something went wrong', message: 'An unexpected error occurred. Please try again.' });
   });
 
-  purgeExpiredSessions();
-  setInterval(purgeExpiredSessions, 6 * 60 * 60 * 1000).unref();
   return app;
 }
 

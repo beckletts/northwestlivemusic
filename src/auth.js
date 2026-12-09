@@ -1,12 +1,12 @@
 'use strict';
 
 const crypto = require('node:crypto');
-const { db } = require('./db');
+const { get, run } = require('./db');
 
 const SESSION_COOKIE = 'nwlm_sid';
 const CSRF_COOKIE = 'nwlm_csrf';
 const SESSION_DAYS = 30;
-const secure = process.env.NODE_ENV === 'production';
+const isSecure = () => process.env.NODE_ENV === 'production' || process.env.COOKIE_SECURE === '1';
 
 function hashPassword(password) {
   const salt = crypto.randomBytes(16);
@@ -42,38 +42,39 @@ function parseCookies(header) {
 const cookieOpts = (maxAgeMs) => ({
   httpOnly: true,
   sameSite: 'lax',
-  secure,
+  secure: isSecure(),
   path: '/',
   ...(maxAgeMs ? { maxAge: maxAgeMs } : {}),
 });
 
-function createSession(res, userId) {
+async function createSession(res, userId) {
   const token = crypto.randomBytes(32).toString('hex');
   const ms = SESSION_DAYS * 24 * 60 * 60 * 1000;
-  db.prepare('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)').run(token, userId, Date.now() + ms);
+  await run('INSERT INTO sessions (token, user_id, expires_at) VALUES (?, ?, ?)', [token, userId, Date.now() + ms]);
+  await purgeExpiredSessions();
   res.cookie(SESSION_COOKIE, token, cookieOpts(ms));
 }
 
-function destroySession(req, res) {
+async function destroySession(req, res) {
   if (req.cookies[SESSION_COOKIE]) {
-    db.prepare('DELETE FROM sessions WHERE token = ?').run(req.cookies[SESSION_COOKIE]);
+    await run('DELETE FROM sessions WHERE token = ?', [req.cookies[SESSION_COOKIE]]);
   }
   res.clearCookie(SESSION_COOKIE, { path: '/' });
 }
 
-const findSession = db.prepare(`
-  SELECT u.id, u.email, u.display_name, u.account_type, u.town
+const FIND_SESSION = `
+  SELECT u.id, u.email, u.display_name, u.account_type, u.town,
+    (SELECT COUNT(*) FROM messages m WHERE m.recipient_id = u.id AND m.read_at IS NULL) AS unread
   FROM sessions s JOIN users u ON u.id = s.user_id
   WHERE s.token = ? AND s.expires_at > ?
-`);
-const unreadStmt = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL');
+`;
 
 /** Populates req.cookies, req.user, CSRF token and shared template locals. */
-function sessionMiddleware(req, res, next) {
+async function sessionMiddleware(req, res, next) {
   req.cookies = parseCookies(req.headers.cookie);
 
   const token = req.cookies[SESSION_COOKIE];
-  req.user = token ? findSession.get(token, Date.now()) || null : null;
+  req.user = token && /^[a-f0-9]{64}$/.test(token) ? (await get(FIND_SESSION, [token, Date.now()])) || null : null;
 
   let csrf = req.cookies[CSRF_COOKIE];
   if (!csrf || !/^[a-f0-9]{48}$/.test(csrf)) {
@@ -95,7 +96,7 @@ function sessionMiddleware(req, res, next) {
   res.locals.currentUser = req.user;
   res.locals.csrfToken = csrf;
   res.locals.flash = flash;
-  res.locals.unreadCount = req.user ? unreadStmt.get(req.user.id).n : 0;
+  res.locals.unreadCount = req.user ? req.user.unread : 0;
   res.locals.path = req.path;
   next();
 }
@@ -143,8 +144,8 @@ function rateLimit(limit, windowMs) {
   };
 }
 
-function purgeExpiredSessions() {
-  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(Date.now());
+async function purgeExpiredSessions() {
+  await run('DELETE FROM sessions WHERE expires_at < ?', [Date.now()]);
 }
 
 module.exports = {

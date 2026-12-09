@@ -1,11 +1,12 @@
 'use strict';
 
-process.env.DB_FILE = ':memory:';
+process.env.DB_DIR = ':memory:';
 process.env.NODE_ENV = 'test';
 
 const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../src/app');
+const { close } = require('../src/db');
 
 let server;
 let base;
@@ -15,7 +16,10 @@ before(async () => {
   await new Promise((r) => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
 });
-after(() => server.close());
+after(async () => {
+  server.close();
+  await close();
+});
 
 /** Minimal browser: keeps cookies, reads the CSRF token, never follows redirects. */
 function client() {
@@ -243,4 +247,21 @@ test('account deletion removes the user', async () => {
   await c.post('/account/delete', { password: 'longenough' });
   assert.equal((await client().get(`/u/${id}`)).res.status, 404);
   assert.equal((await client().post('/login', { email, password: 'longenough' })).res.status, 401);
+});
+
+test('email login and search are case-insensitive', async () => {
+  const { email } = await signup('artist', 'Case Test Band');
+  const c = client();
+  const { res } = await c.post('/login', { email: email.toUpperCase(), password: 'longenough' });
+  assert.equal(res.status, 302);
+  const dup = await client().post('/signup', {
+    email: email.toUpperCase(), display_name: 'Dupe', account_type: 'fan', password: 'longenough', password_confirm: 'longenough', terms: '1',
+  });
+  assert.equal(dup.res.status, 400);
+  assert.match((await client().get('/directory?q=case+test')).text, /Case Test Band/);
+});
+
+test('search input with LIKE wildcards is treated literally', async () => {
+  const { text } = await client().get('/market?q=%25&sold=1');
+  assert.match(text, /Nothing matches/);
 });

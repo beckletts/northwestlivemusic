@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { db } = require('../db');
+const { all, get, run } = require('../db');
 const { TOWNS, BOARD_KINDS } = require('../constants');
 const { clean, likeTerm, numericParam } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
@@ -9,7 +9,7 @@ const { requireLogin, setFlash } = require('../auth');
 const router = express.Router();
 router.param('id', numericParam);
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const filters = {
     q: clean(req.query.q, 100),
     kind: BOARD_KINDS[req.query.kind] ? req.query.kind : '',
@@ -20,16 +20,16 @@ router.get('/', (req, res) => {
   if (filters.kind) { where.push('b.kind = ?'); params.push(filters.kind); }
   if (filters.town) { where.push('b.town = ?'); params.push(filters.town); }
   if (filters.q) {
-    where.push("(b.title LIKE ? ESCAPE '\\' OR b.body LIKE ? ESCAPE '\\' OR b.genres LIKE ? ESCAPE '\\')");
+    where.push("(b.title ILIKE ? ESCAPE '\\' OR b.body ILIKE ? ESCAPE '\\' OR b.genres ILIKE ? ESCAPE '\\')");
     const t = likeTerm(filters.q);
     params.push(t, t, t);
   }
-  const posts = db.prepare(`
+  const posts = await all(`
     SELECT b.*, u.display_name AS author, u.account_type AS author_type
     FROM board_posts b JOIN users u ON u.id = b.user_id
     WHERE ${where.join(' AND ')}
     ORDER BY b.created_at DESC, b.id DESC LIMIT 200
-  `).all(...params);
+  `, params);
   res.render('board/index', { title: 'Connect board', posts, filters, TOWNS, BOARD_KINDS });
 });
 
@@ -56,68 +56,70 @@ function defaultKind(type) {
   return { venue: 'acts-wanted', promoter: 'acts-wanted', artist: 'gig-wanted' }[type] || 'member-wanted';
 }
 
-router.get('/new', requireLogin, (req, res) => {
-  const me = db.prepare('SELECT account_type, town, genres FROM users WHERE id = ?').get(req.user.id);
+router.get('/new', requireLogin, async (req, res) => {
+  const me = await get('SELECT account_type, town, genres FROM users WHERE id = ?', [req.user.id]);
   const values = { kind: BOARD_KINDS[req.query.kind] ? req.query.kind : defaultKind(me.account_type), town: me.town, genres: me.genres };
   res.render('board/form', { title: 'New board post', values, errors: [], TOWNS, BOARD_KINDS, action: '/board/new' });
 });
 
-router.post('/new', requireLogin, (req, res) => {
+router.post('/new', requireLogin, async (req, res) => {
   const values = postForm(req.body);
   const errors = validate(values);
   if (errors.length) return res.status(400).render('board/form', { title: 'New board post', values, errors, TOWNS, BOARD_KINDS, action: '/board/new' });
-  const info = db.prepare('INSERT INTO board_posts (user_id, kind, title, town, genres, body) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(req.user.id, values.kind, values.title, values.town, values.genres, values.body);
+  const post = await get(
+    'INSERT INTO board_posts (user_id, kind, title, town, genres, body) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
+    [req.user.id, values.kind, values.title, values.town, values.genres, values.body],
+  );
   setFlash(res, 'success', 'Posted to the connect board.');
-  res.redirect(`/board/${info.lastInsertRowid}`);
+  res.redirect(`/board/${post.id}`);
 });
 
-function loadOwn(req, res) {
-  const post = db.prepare('SELECT * FROM board_posts WHERE id = ?').get(Number(req.params.id));
+async function loadOwn(req, res) {
+  const post = await get('SELECT * FROM board_posts WHERE id = ?', [Number(req.params.id)]);
   if (!post) { res.status(404).render('error', { title: 'Not found', message: 'That post does not exist.' }); return null; }
   if (post.user_id !== req.user.id) { res.status(403).render('error', { title: 'Forbidden', message: 'You can only change your own posts.' }); return null; }
   return post;
 }
 
-router.get('/:id', (req, res) => {
-  const post = db.prepare(`
+router.get('/:id', async (req, res) => {
+  const post = await get(`
     SELECT b.*, u.display_name AS author, u.account_type AS author_type, u.town AS author_town, u.genres AS author_genres
     FROM board_posts b JOIN users u ON u.id = b.user_id WHERE b.id = ?
-  `).get(Number(req.params.id));
+  `, [Number(req.params.id)]);
   if (!post) return res.status(404).render('error', { title: 'Not found', message: 'That post does not exist.' });
   res.render('board/show', { title: post.title, post });
 });
 
-router.get('/:id/edit', requireLogin, (req, res) => {
-  const post = loadOwn(req, res);
+router.get('/:id/edit', requireLogin, async (req, res) => {
+  const post = await loadOwn(req, res);
   if (!post) return;
   res.render('board/form', { title: 'Edit post', values: post, errors: [], TOWNS, BOARD_KINDS, action: `/board/${post.id}/edit` });
 });
 
-router.post('/:id/edit', requireLogin, (req, res) => {
-  const post = loadOwn(req, res);
+router.post('/:id/edit', requireLogin, async (req, res) => {
+  const post = await loadOwn(req, res);
   if (!post) return;
   const values = postForm(req.body);
   const errors = validate(values);
   if (errors.length) return res.status(400).render('board/form', { title: 'Edit post', values, errors, TOWNS, BOARD_KINDS, action: `/board/${post.id}/edit` });
-  db.prepare('UPDATE board_posts SET kind=?, title=?, town=?, genres=?, body=? WHERE id=?')
-    .run(values.kind, values.title, values.town, values.genres, values.body, post.id);
+  await run('UPDATE board_posts SET kind=?, title=?, town=?, genres=?, body=? WHERE id=?',
+    [values.kind, values.title, values.town, values.genres, values.body, post.id]);
   setFlash(res, 'success', 'Post updated.');
   res.redirect(`/board/${post.id}`);
 });
 
-router.post('/:id/close', requireLogin, (req, res) => {
-  const post = loadOwn(req, res);
+router.post('/:id/close', requireLogin, async (req, res) => {
+  const post = await loadOwn(req, res);
   if (!post) return;
-  db.prepare('UPDATE board_posts SET closed = ? WHERE id = ?').run(post.closed ? 0 : 1, post.id);
+  await run('UPDATE board_posts SET closed = ? WHERE id = ?', [post.closed ? 0 : 1, post.id]);
   setFlash(res, 'success', post.closed ? 'Post re-opened.' : 'Post closed. It no longer shows on the board.');
   res.redirect(`/board/${post.id}`);
 });
 
-router.post('/:id/delete', requireLogin, (req, res) => {
-  const post = loadOwn(req, res);
+router.post('/:id/delete', requireLogin, async (req, res) => {
+  const post = await loadOwn(req, res);
   if (!post) return;
-  db.prepare('DELETE FROM board_posts WHERE id = ?').run(post.id);
+  await run('DELETE FROM board_posts WHERE id = ?', [post.id]);
   setFlash(res, 'info', 'Post deleted.');
   res.redirect('/board');
 });

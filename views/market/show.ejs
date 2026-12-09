@@ -24,7 +24,7 @@
         <dt>Location</dt><dd><%= item.town %></dd>
         <dt>Listed</dt><dd><%= timeAgo(item.created_at) %></dd>
         <dt><%= item.kind === 'wanted' ? 'Buyer' : 'Seller' %></dt>
-        <dd><a href="/u/<%= item.user_id %>"><%= item.seller %></a><br><span class="muted small">Member since <%= new Date(item.seller_since.replace(' ', 'T') + 'Z').getFullYear() %></span></dd>
+        <dd><a href="/u/<%= item.user_id %>"><%= item.seller %></a><br><span class="muted small">Member since <%= new Date(item.seller_since).getFullYear() %></span></dd>
       </dl>
       <% if (locals.currentUser && currentUser.id === item.user_id) { %>
         <div class="owner-actions">

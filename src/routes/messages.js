@@ -1,7 +1,7 @@
 'use strict';
 
 const express = require('express');
-const { db } = require('../db');
+const { all, get, run } = require('../db');
 const { clean, numericParam } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
@@ -9,58 +9,62 @@ const router = express.Router();
 router.param('id', numericParam);
 router.use(requireLogin);
 
-router.get('/', (req, res) => {
+router.get('/', async (req, res) => {
   const me = req.user.id;
-  const conversations = db.prepare(`
+  const conversations = await all(`
     WITH pairs AS (
-      SELECT CASE WHEN sender_id = :me THEN recipient_id ELSE sender_id END AS other_id, MAX(id) AS last_id
-      FROM messages WHERE sender_id = :me OR recipient_id = :me
-      GROUP BY other_id
+      SELECT CASE WHEN sender_id = ? THEN recipient_id ELSE sender_id END AS other_id, MAX(id) AS last_id
+      FROM messages WHERE sender_id = ? OR recipient_id = ?
+      GROUP BY 1
     )
     SELECT u.id AS other_id, u.display_name, u.account_type, m.body, m.created_at, m.sender_id,
-      (SELECT COUNT(*) FROM messages x WHERE x.sender_id = u.id AND x.recipient_id = :me AND x.read_at IS NULL) AS unread
+      (SELECT COUNT(*) FROM messages x WHERE x.sender_id = u.id AND x.recipient_id = ? AND x.read_at IS NULL) AS unread
     FROM pairs p JOIN messages m ON m.id = p.last_id JOIN users u ON u.id = p.other_id
     ORDER BY m.id DESC
-  `).all({ me });
+  `, [me, me, me, me]);
   res.render('messages/index', { title: 'Messages', conversations });
 });
 
-function loadOther(req, res) {
-  const other = db.prepare('SELECT id, display_name, account_type, town FROM users WHERE id = ?').get(Number(req.params.id));
+async function loadOther(req, res) {
+  const other = await get('SELECT id, display_name, account_type, town FROM users WHERE id = ?', [Number(req.params.id)]);
   if (!other) { res.status(404).render('error', { title: 'Not found', message: 'That member does not exist.' }); return null; }
   if (other.id === req.user.id) { res.redirect('/messages'); return null; }
   return other;
 }
 
-const threadStmt = db.prepare(`
+const thread = (me, other, after) => all(`
   SELECT id, sender_id, body, created_at FROM messages
-  WHERE ((sender_id = :me AND recipient_id = :other) OR (sender_id = :other AND recipient_id = :me)) AND id > :after
+  WHERE ((sender_id = ? AND recipient_id = ?) OR (sender_id = ? AND recipient_id = ?)) AND id > ?
   ORDER BY id LIMIT 500
-`);
-const markRead = db.prepare(`UPDATE messages SET read_at = datetime('now') WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL`);
+`, [me, other, other, me, after]);
 
-router.get('/:id', (req, res) => {
-  const other = loadOther(req, res);
+/** Marks messages from `other` to `me` as read and returns how many were updated. */
+async function markRead(other, me) {
+  const rows = await run('UPDATE messages SET read_at = now() WHERE sender_id = ? AND recipient_id = ? AND read_at IS NULL RETURNING id', [other, me]);
+  return rows.length;
+}
+
+router.get('/:id', async (req, res) => {
+  const other = await loadOther(req, res);
   if (!other) return;
-  const msgs = threadStmt.all({ me: req.user.id, other: other.id, after: 0 });
-  markRead.run(other.id, req.user.id);
-  res.locals.unreadCount = db.prepare('SELECT COUNT(*) AS n FROM messages WHERE recipient_id = ? AND read_at IS NULL').get(req.user.id).n;
+  const msgs = await thread(req.user.id, other.id, 0);
+  res.locals.unreadCount = Math.max(0, res.locals.unreadCount - (await markRead(other.id, req.user.id)));
   const about = clean(req.query.about, 200);
   res.render('messages/thread', { title: `Chat with ${other.display_name}`, other, msgs, about });
 });
 
 /** JSON endpoint polled by the chat page for new messages. */
-router.get('/:id/poll', (req, res) => {
-  const other = db.prepare('SELECT id FROM users WHERE id = ?').get(Number(req.params.id));
+router.get('/:id/poll', async (req, res) => {
+  const other = await get('SELECT id FROM users WHERE id = ?', [Number(req.params.id)]);
   if (!other) return res.status(404).json({ error: 'not found' });
   const after = Math.max(0, parseInt(req.query.after, 10) || 0);
-  const msgs = threadStmt.all({ me: req.user.id, other: other.id, after });
-  if (msgs.length) markRead.run(other.id, req.user.id);
+  const msgs = await thread(req.user.id, other.id, after);
+  if (msgs.length) await markRead(other.id, req.user.id);
   res.json({ messages: msgs.map((m) => ({ ...m, mine: m.sender_id === req.user.id })) });
 });
 
-router.post('/:id', (req, res) => {
-  const other = loadOther(req, res);
+router.post('/:id', async (req, res) => {
+  const other = await loadOther(req, res);
   if (!other) return;
   const body = clean(req.body.body, 4000);
   const wantsJson = req.get('accept')?.includes('application/json');
@@ -69,8 +73,8 @@ router.post('/:id', (req, res) => {
     setFlash(res, 'error', 'Message is empty.');
     return res.redirect(`/messages/${other.id}`);
   }
-  const info = db.prepare('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?)').run(req.user.id, other.id, body);
-  if (wantsJson) return res.json({ ok: true, id: Number(info.lastInsertRowid) });
+  const msg = await get('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?) RETURNING id', [req.user.id, other.id, body]);
+  if (wantsJson) return res.json({ ok: true, id: msg.id });
   res.redirect(`/messages/${other.id}#latest`);
 });
 

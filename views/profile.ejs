@@ -8,7 +8,7 @@
       <p class="muted">
         <%= member.town || 'North West' %>
         <% if (member.capacity) { %> · Capacity <%= member.capacity %><% } %>
-        · Joined <%= new Date(member.created_at.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) %>
+        · Joined <%= new Date(member.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) %>
         · <%= postCount %> forum post<%= postCount === 1 ? '' : 's' %>
       </p>
       <% if (member.genres) { %><p class="tags"><% for (const t of splitTags(member.genres)) { %><span class="tag"><%= t %></span><% } %></p><% } %>

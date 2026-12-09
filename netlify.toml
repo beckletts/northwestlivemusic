@@ -1,0 +1,13 @@
+[build]
+  # No build step: CSS/JS are plain files served straight from /public.
+  command = "echo 'No build step'"
+  publish = "public"
+
+[build.environment]
+  NODE_VERSION = "22"
+
+[functions]
+  # Templates are read from disk at runtime, so ship them with the function.
+  included_files = ["views/**"]
+  # Keep these as normal node_modules rather than bundling them.
+  external_node_modules = ["express", "ejs", "pg"]

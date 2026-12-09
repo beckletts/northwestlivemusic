@@ -39,9 +39,9 @@ function dateParts(iso) {
   };
 }
 
-/** SQLite datetime('now') strings are UTC without a zone marker. */
-function timeAgo(sqlDate) {
-  const then = new Date(`${String(sqlDate).replace(' ', 'T')}Z`).getTime();
+/** Accepts a Date (from Postgres) or anything Date can parse. */
+function timeAgo(value) {
+  const then = new Date(value).getTime();
   const secs = Math.max(0, Math.round((Date.now() - then) / 1000));
   if (secs < 60) return 'just now';
   const mins = Math.round(secs / 60);
