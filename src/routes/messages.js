@@ -4,6 +4,7 @@ const express = require('express');
 const { all, get, run } = require('../db');
 const { clean, numericParam } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
+const { sendEmail, siteUrl } = require('../email');
 
 const router = express.Router();
 router.param('id', numericParam);
@@ -74,8 +75,40 @@ router.post('/:id', async (req, res) => {
     return res.redirect(`/messages/${other.id}`);
   }
   const msg = await get('INSERT INTO messages (sender_id, recipient_id, body) VALUES (?, ?, ?) RETURNING id', [req.user.id, other.id, body]);
+  await notifyByEmail(req, other.id, body);
   if (wantsJson) return res.json({ ok: true, id: msg.id });
   res.redirect(`/messages/${other.id}#latest`);
 });
+
+/**
+ * Email the recipient about a new message. To avoid one email per line of a chat,
+ * only the first unread message from this sender triggers an email; once they
+ * read the conversation the next new message emails them again.
+ */
+async function notifyByEmail(req, recipientId, body) {
+  const recipient = await get(`
+    SELECT email, display_name,
+      (SELECT COUNT(*) FROM messages WHERE sender_id = ? AND recipient_id = users.id AND read_at IS NULL) AS unread
+    FROM users WHERE id = ? AND email_notifications AND banned_at IS NULL
+  `, [req.user.id, recipientId]);
+  if (!recipient || recipient.unread !== 1) return;
+  const preview = body.length > 300 ? `${body.slice(0, 300)}…` : body;
+  const site = siteUrl(req);
+  await sendEmail({
+    to: recipient.email,
+    subject: `New message from ${req.user.display_name}`,
+    text: [
+      `Hi ${recipient.display_name},`,
+      '',
+      `${req.user.display_name} sent you a message on North West Live Music:`,
+      '',
+      preview.split('\n').map((l) => `> ${l}`).join('\n'),
+      '',
+      `Read and reply: ${site}/messages/${req.user.id}`,
+      '',
+      `Don't want these emails? Turn them off on your account page: ${site}/account`,
+    ].join('\n'),
+  });
+}
 
 module.exports = router;

@@ -41,6 +41,10 @@
       <label for="website">Website or social link</label>
       <input id="website" name="website" type="url" value="<%= values.website %>" placeholder="https://">
     </div>
+    <label class="check">
+      <input type="checkbox" name="email_notifications" value="1" <%= values.email_notifications === false ? '' : 'checked' %>>
+      Email me when someone sends me a message
+    </label>
     <button class="btn" type="submit">Save profile</button>
   </form>
 

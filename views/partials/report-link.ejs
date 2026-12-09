@@ -1,0 +1,17 @@
+<%#
+  Report link for other people's content, plus a remove button for admins.
+  Usage: include('partials/report-link', { type: 'gig', id: gig.id, ownerId: gig.user_id })
+%>
+<% if (locals.currentUser && currentUser.id !== ownerId) { %>
+  <div class="report-actions small">
+    <a class="linkish muted" href="/report?type=<%= type %>&amp;id=<%= id %>">Report</a>
+    <% if (currentUser.is_admin && type !== 'user') { %>
+      <form method="post" action="/admin/remove" data-confirm="Remove this as an admin? This cannot be undone.">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <input type="hidden" name="type" value="<%= type %>">
+        <input type="hidden" name="id" value="<%= id %>">
+        <button class="linkish danger-text" type="submit">Remove (admin)</button>
+      </form>
+    <% } %>
+  </div>
+<% } %>

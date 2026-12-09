@@ -45,6 +45,7 @@
         </a>
       <% } %>
       <p class="muted small mt-sm">Meet in a public place and check the item works before handing over money.</p>
+      <%- include('../partials/report-link', { type: 'listing', id: item.id, ownerId: item.user_id }) %>
     </aside>
   </div>
   <% if (related.length) { %>

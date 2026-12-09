@@ -1,0 +1,63 @@
+<%- include('../partials/head') %>
+<section class="wrap page-pad">
+  <p class="eyebrow">Admin</p>
+  <h1>Reports</h1>
+  <p class="admin-tabs"><a class="chip active" href="/admin">Open reports (<%= items.length %>)</a> <a class="chip" href="/admin/users">Members</a></p>
+
+  <% if (!items.length) { %>
+    <div class="card center"><p class="lead">Nothing to review. 🎉</p><p class="muted small">When someone reports a post, listing or member, it appears here.</p></div>
+  <% } %>
+
+  <div class="stack">
+    <% for (const it of items) { %>
+      <article class="card report-item">
+        <header class="report-head">
+          <span class="tag"><%= it.label %></span>
+          <strong><a href="<%= it.target.url %>"><%= it.target.title %></a></strong>
+          <span class="muted small">by <a href="/u/<%= it.owner.id %>"><%= it.owner.display_name %></a><%= it.owner.banned_at ? ' (banned)' : '' %></span>
+        </header>
+        <% if (it.target.excerpt) { %><p class="muted small excerpt"><%= it.target.excerpt.length > 400 ? it.target.excerpt.slice(0, 400) + '…' : it.target.excerpt %></p><% } %>
+        <ul class="report-list small">
+          <% for (const r of it.reports) { %>
+            <li><strong><%= REASONS[r.reason] || r.reason %></strong> · reported by <%= r.reporter || 'a deleted member' %> <%= timeAgo(r.created_at) %><% if (r.details) { %><br><span class="muted">“<%= r.details %>”</span><% } %></li>
+          <% } %>
+        </ul>
+        <div class="owner-actions">
+          <% if (it.removable) { %>
+            <form method="post" action="/admin/remove" data-confirm="Remove this <%= it.label.toLowerCase() %>? This cannot be undone.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="hidden" name="type" value="<%= it.type %>"><input type="hidden" name="id" value="<%= it.id %>">
+              <input type="hidden" name="back" value="admin">
+              <button class="btn btn-danger btn-sm" type="submit">Remove it</button>
+            </form>
+          <% } %>
+          <% if (!it.owner.banned_at) { %>
+            <form method="post" action="/admin/users/<%= it.owner.id %>/ban" data-confirm="Ban <%= it.owner.display_name %>? They will be logged out and unable to log in.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="admin">
+              <button class="btn btn-danger btn-sm" type="submit">Ban <%= it.owner.display_name %></button>
+            </form>
+            <form method="post" action="/admin/users/<%= it.owner.id %>/ban" data-confirm="Ban <%= it.owner.display_name %> AND delete everything they have posted? This cannot be undone.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="back" value="admin"><input type="hidden" name="purge" value="1">
+              <button class="btn btn-danger btn-sm" type="submit">Ban and delete all their posts</button>
+            </form>
+          <% } %>
+          <form method="post" action="/admin/reports/dismiss">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <input type="hidden" name="type" value="<%= it.type %>"><input type="hidden" name="id" value="<%= it.id %>">
+            <button class="btn btn-ghost btn-sm" type="submit">Dismiss, it's fine</button>
+          </form>
+        </div>
+      </article>
+    <% } %>
+  </div>
+
+  <% if (recent.length) { %>
+    <h2 class="mt">Recently dealt with</h2>
+    <ul class="stack-list small">
+      <% for (const r of recent) { %>
+        <li><%= TARGETS[r.target_type].label %> #<%= r.target_id %> · <%= REASONS[r.reason] || r.reason %> · <strong><%= r.status %></strong><%= r.admin ? ` by ${r.admin}` : '' %> <span class="muted"><%= timeAgo(r.resolved_at) %></span></li>
+      <% } %>
+    </ul>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

@@ -1,0 +1,83 @@
+'use strict';
+
+/**
+ * Sends email through Resend or Brevo, whichever has an API key set:
+ *   RESEND_API_KEY  (needs a domain you own, verified in Resend)
+ *   BREVO_API_KEY   (can send from a single verified address, e.g. a Gmail)
+ *   EMAIL_FROM      e.g. "North West Live Music <hello@yourdomain.co.uk>"
+ * With no key, emails are logged (in development) and nothing is sent.
+ * Never throws: a failed email must not break the page that triggered it.
+ */
+
+/** Emails "sent" while NODE_ENV=test, for the test suite to inspect. */
+const outbox = [];
+
+function parseFrom(from) {
+  const m = /^\s*(.*?)\s*<([^>]+)>\s*$/.exec(from);
+  return m ? { name: m[1].replace(/^"|"$/g, ''), email: m[2] } : { name: 'North West Live Music', email: from.trim() };
+}
+
+function provider() {
+  if (process.env.RESEND_API_KEY) return 'resend';
+  if (process.env.BREVO_API_KEY) return 'brevo';
+  return null;
+}
+
+const isConfigured = () => Boolean(provider() && process.env.EMAIL_FROM);
+
+async function sendEmail({ to, subject, text }) {
+  if (process.env.NODE_ENV === 'test') {
+    outbox.push({ to, subject, text });
+    return true;
+  }
+  const from = process.env.EMAIL_FROM;
+  if (!isConfigured()) {
+    if (process.env.NODE_ENV !== 'production') console.log(`[email not configured] To: ${to}\nSubject: ${subject}\n\n${text}\n`);
+    else console.warn(`Email not sent (set ${from ? 'RESEND_API_KEY or BREVO_API_KEY' : 'EMAIL_FROM'}): ${subject}`);
+    return false;
+  }
+  const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#222">${
+    text.split('\n').map((line) => escapeHtml(line).replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')).join('<br>')
+  }</div>`;
+  let url;
+  let headers;
+  let body;
+  if (provider() === 'resend') {
+    url = 'https://api.resend.com/emails';
+    headers = { Authorization: `Bearer ${process.env.RESEND_API_KEY}` };
+    body = { from, to: [to], subject, text, html };
+  } else {
+    url = 'https://api.brevo.com/v3/smtp/email';
+    headers = { 'api-key': process.env.BREVO_API_KEY };
+    body = { sender: parseFrom(from), to: [{ email: to }], subject, textContent: text, htmlContent: html };
+  }
+  try {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body),
+      signal: AbortSignal.timeout(6000),
+    });
+    if (!res.ok) {
+      console.error(`Email to provider failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+      return false;
+    }
+    return true;
+  } catch (err) {
+    console.error('Email send error:', err.message);
+    return false;
+  }
+}
+
+function escapeHtml(s) {
+  return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+/** Absolute site URL for links in emails. */
+function siteUrl(req) {
+  const fromEnv = process.env.SITE_URL;
+  if (fromEnv) return fromEnv.replace(/\/+$/, '');
+  return `${req.protocol}://${req.get('host')}`;
+}
+
+module.exports = { sendEmail, isConfigured, siteUrl, outbox };

@@ -1,0 +1,9 @@
+<%# Honeypot: hidden from people, filled in by form-stuffing bots. %>
+<div class="hp" aria-hidden="true">
+  <label for="<%= HONEYPOT %>">Leave this empty</label>
+  <input id="<%= HONEYPOT %>" name="<%= HONEYPOT %>" type="text" tabindex="-1" autocomplete="off">
+</div>
+<% if (turnstileSiteKey()) { %>
+  <div class="cf-turnstile" data-sitekey="<%= turnstileSiteKey() %>" data-theme="dark"></div>
+  <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+<% } %>

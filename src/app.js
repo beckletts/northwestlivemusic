@@ -6,6 +6,7 @@ const express = require('express');
 const ejs = require('ejs');
 const { sessionMiddleware, csrfProtection } = require('./auth');
 const { viewHelpers } = require('./helpers');
+const { turnstileSiteKey, HONEYPOT } = require('./spam');
 
 /**
  * Templates are read from disk at runtime. Inside a Netlify Function the code is
@@ -30,14 +31,14 @@ function createApp() {
   app.set('views', findDir('views'));
   app.set('trust proxy', process.env.TRUST_PROXY === '1' ? true : 'loopback');
   app.disable('x-powered-by');
-  Object.assign(app.locals, viewHelpers);
+  Object.assign(app.locals, viewHelpers, { turnstileSiteKey, HONEYPOT });
 
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self'; form-action 'self'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'",
     });
     next();
   });
@@ -56,6 +57,8 @@ function createApp() {
   app.use('/board', require('./routes/board'));
   app.use('/forum', require('./routes/forum'));
   app.use('/messages', require('./routes/messages'));
+  app.use('/', require('./routes/reports'));
+  app.use('/admin', require('./routes/admin'));
 
   app.use((req, res) => {
     res.status(404).render('error', { title: 'Not found', message: 'We could not find that page.' });

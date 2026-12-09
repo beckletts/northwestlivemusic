@@ -20,6 +20,26 @@
         <a class="btn" href="/messages/<%= member.id %>">Send message</a>
       <% } %>
       <% if (member.website) { %><a class="btn btn-ghost" href="<%= member.website %>" target="_blank" rel="noopener noreferrer nofollow">Website ↗</a><% } %>
+      <%- include('partials/report-link', { type: 'user', id: member.id, ownerId: member.id }) %>
+      <% if (locals.currentUser && currentUser.is_admin && currentUser.id !== member.id) { %>
+        <div class="admin-box small">
+          <% if (member.banned_at) { %>
+            <form method="post" action="/admin/users/<%= member.id %>/unban">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <span class="danger-text">Banned <%= timeAgo(member.banned_at) %>.</span> <button class="linkish" type="submit">Unban</button>
+            </form>
+          <% } else { %>
+            <form method="post" action="/admin/users/<%= member.id %>/ban" data-confirm="Ban <%= member.display_name %>? They will be logged out and unable to log in.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <button class="linkish danger-text" type="submit">Ban (admin)</button>
+            </form>
+            <form method="post" action="/admin/users/<%= member.id %>/ban" data-confirm="Ban <%= member.display_name %> AND delete everything they have posted? This cannot be undone.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><input type="hidden" name="purge" value="1">
+              <button class="linkish danger-text" type="submit">Ban and delete all their posts</button>
+            </form>
+          <% } %>
+        </div>
+      <% } %>
     </div>
   </div>
 </section>

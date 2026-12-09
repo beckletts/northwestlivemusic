@@ -1,0 +1,25 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1>Reset your password</h1>
+  <% if (sent) { %>
+    <div class="card">
+      <p><strong>Check your email.</strong></p>
+      <p>If <strong><%= email %></strong> belongs to an account, we've sent it a link to choose a new password. The link expires in an hour.</p>
+      <p class="muted small">Nothing arrived after a few minutes? Check your spam folder, or <a href="/forgot">try again</a>.</p>
+    </div>
+  <% } else { %>
+    <p class="lead">Enter the email you signed up with and we'll send you a link to choose a new password.</p>
+    <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+    <form method="post" action="/forgot" class="form card">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <div class="field">
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" value="<%= email %>" required autocomplete="email" autofocus>
+      </div>
+      <%- include('../partials/human-check') %>
+      <button class="btn btn-lg btn-block" type="submit">Send reset link</button>
+      <p class="center muted small"><a href="/login">Back to log in</a></p>
+    </form>
+  <% } %>
+</section>
+<%- include('../partials/foot') %>

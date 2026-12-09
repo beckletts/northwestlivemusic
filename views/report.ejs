@@ -1,0 +1,29 @@
+<%- include('partials/head') %>
+<section class="wrap narrow page-pad">
+  <p class="crumbs"><a href="<%= target.url %>">Back</a></p>
+  <h1>Report <%= label.toLowerCase() %></h1>
+  <div class="card report-target">
+    <p class="muted small"><%= label %> by <%= target.owner %></p>
+    <p><strong><%= target.title %></strong></p>
+    <% if (target.excerpt) { %><p class="muted small"><%= target.excerpt.length > 240 ? target.excerpt.slice(0, 240) + '…' : target.excerpt %></p><% } %>
+  </div>
+  <p class="lead mt">Tell the admins what's wrong. The person you're reporting won't be told who reported them.</p>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/report" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input type="hidden" name="type" value="<%= type %>">
+    <input type="hidden" name="id" value="<%= id %>">
+    <fieldset class="radio-list">
+      <legend>Reason</legend>
+      <% for (const [k, l] of Object.entries(REASONS)) { %>
+        <label class="check"><input type="radio" name="reason" value="<%= k %>" <%= values.reason === k ? 'checked' : '' %> required> <%= l %></label>
+      <% } %>
+    </fieldset>
+    <div class="field">
+      <label for="details">More details <span class="muted small">(optional)</span></label>
+      <textarea id="details" name="details" rows="4" maxlength="2000"><%= values.details %></textarea>
+    </div>
+    <button class="btn" type="submit">Send report</button>
+  </form>
+</section>
+<%- include('partials/foot') %>

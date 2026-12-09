@@ -41,6 +41,7 @@
               <a href="/account">Edit account</a>
               <a href="/gigs/new">Post a gig</a>
               <a href="/market/new">Sell gear</a>
+              <% if (currentUser.is_admin) { %><a href="/admin">Admin</a><% } %>
               <form method="post" action="/logout">
                 <input type="hidden" name="_csrf" value="<%= locals.csrfToken %>">
                 <button type="submit" class="linkish">Log out</button>

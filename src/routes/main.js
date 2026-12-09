@@ -46,7 +46,7 @@ router.get('/directory', async (req, res) => {
     type: ACCOUNT_TYPES[req.query.type] && req.query.type !== 'fan' ? req.query.type : '',
     town: TOWNS.includes(req.query.town) ? req.query.town : '',
   };
-  const where = ["account_type != 'fan'"];
+  const where = ["account_type != 'fan'", 'banned_at IS NULL'];
   const params = [today()];
   if (filters.type) { where.push('account_type = ?'); params.push(filters.type); }
   if (filters.town) { const t = townWhere('town', filters.town); where.push(t.sql); params.push(...t.params); }
@@ -67,9 +67,12 @@ router.get('/directory', async (req, res) => {
 router.get('/u/:id', async (req, res) => {
   const id = Number(req.params.id);
   const member = await get(
-    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at FROM users WHERE id = ?',
+    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at, banned_at FROM users WHERE id = ?',
     [id],
   );
+  if (member && member.banned_at && !req.user?.is_admin) {
+    return res.status(404).render('error', { title: 'Account suspended', message: 'This account has been suspended.' });
+  }
   if (!member) return res.status(404).render('error', { title: 'Not found', message: 'That member does not exist.' });
   const [gigs, listings, board, posts] = await Promise.all([
     all('SELECT * FROM gigs WHERE user_id = ? AND gig_date >= ? ORDER BY gig_date LIMIT 20', [id, today()]),

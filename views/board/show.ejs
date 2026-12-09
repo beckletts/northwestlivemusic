@@ -35,6 +35,7 @@
       <% } else if (!post.closed) { %>
         <a class="btn btn-block" href="/messages/<%= post.user_id %>?about=<%= encodeURIComponent('Re: ' + post.title) %>">Reply privately</a>
       <% } %>
+      <%- include('../partials/report-link', { type: 'board', id: post.id, ownerId: post.user_id }) %>
     </aside>
   </div>
 </section>

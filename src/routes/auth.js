@@ -1,7 +1,10 @@
 'use strict';
 
+const crypto = require('node:crypto');
 const express = require('express');
 const { get, run } = require('../db');
+const { sendEmail, siteUrl } = require('../email');
+const { checkHuman } = require('../spam');
 const { ACCOUNT_TYPES } = require('../constants');
 const { clean, isHttpUrl, readTown } = require('../helpers');
 const {
@@ -38,6 +41,10 @@ router.post('/signup', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
   if (password.length < 8) errors.push('Password must be at least 8 characters.');
   if (password !== String(req.body.password_confirm || '')) errors.push('Passwords do not match.');
   if (!req.body.terms) errors.push('Please agree to the community guidelines.');
+  if (!errors.length) {
+    const bot = await checkHuman(req);
+    if (bot) errors.push(bot);
+  }
   if (!errors.length && await get('SELECT 1 FROM users WHERE lower(email) = lower(?)', [values.email])) {
     errors.push('An account with that email already exists. Try logging in.');
   }
@@ -69,9 +76,12 @@ router.post('/login', rateLimit(20, 15 * 60 * 1000), async (req, res) => {
   const email = clean(req.body.email, 254).toLowerCase();
   const password = String(req.body.password || '');
   const next = safeNext(req.body.next);
-  const user = await get('SELECT id, display_name, password_hash FROM users WHERE lower(email) = lower(?)', [email]);
+  const user = await get('SELECT id, display_name, password_hash, banned_at FROM users WHERE lower(email) = lower(?)', [email]);
   if (!user || !verifyPassword(password, user.password_hash)) {
     return res.status(401).render('auth/login', { title: 'Log in', email, error: 'Email or password is incorrect.', next });
+  }
+  if (user.banned_at) {
+    return res.status(403).render('auth/login', { title: 'Log in', email, error: 'This account has been suspended for breaking the community guidelines.', next });
   }
   await createSession(res, user.id);
   setFlash(res, 'success', `Welcome back, ${user.display_name}.`);
@@ -98,6 +108,7 @@ router.post('/account', requireLogin, async (req, res) => {
     bio: clean(req.body.bio, 4000),
     website: clean(req.body.website, 300),
     capacity: req.body.capacity ? parseInt(req.body.capacity, 10) : null,
+    email_notifications: Boolean(req.body.email_notifications),
   };
   const errors = [];
   if (values.display_name.length < 2) errors.push('Name must be at least 2 characters.');
@@ -112,9 +123,9 @@ router.post('/account', requireLogin, async (req, res) => {
   if (errors.length) {
     return res.status(400).render('auth/account', { title: 'Your account', values: { ...values, email: req.user.email }, errors });
   }
-  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=? WHERE id=?', [
+  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=?, email_notifications=? WHERE id=?', [
     values.display_name, values.account_type, values.town, values.genres, values.bio, values.website,
-    values.account_type === 'venue' ? values.capacity : null, req.user.id,
+    values.account_type === 'venue' ? values.capacity : null, values.email_notifications, req.user.id,
   ]);
   setFlash(res, 'success', 'Profile saved.');
   res.redirect(`/u/${req.user.id}`);
@@ -133,6 +144,86 @@ router.post('/account/password', requireLogin, async (req, res) => {
     setFlash(res, 'success', 'Password changed.');
   }
   res.redirect('/account');
+});
+
+// ---- Forgotten password -------------------------------------------------
+
+const RESET_MINUTES = 60;
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+router.get('/forgot', (req, res) => {
+  res.render('auth/forgot', { title: 'Reset your password', email: '', sent: false, error: null });
+});
+
+router.post('/forgot', rateLimit(5, 15 * 60 * 1000), async (req, res) => {
+  const email = clean(req.body.email, 254).toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).render('auth/forgot', { title: 'Reset your password', email, sent: false, error: 'Enter a valid email address.' });
+  }
+  const bot = await checkHuman(req);
+  if (bot) return res.status(400).render('auth/forgot', { title: 'Reset your password', email, sent: false, error: bot });
+
+  const user = await get('SELECT id, email, display_name FROM users WHERE lower(email) = lower(?) AND banned_at IS NULL', [email]);
+  if (user) {
+    const token = crypto.randomBytes(32).toString('hex');
+    await run('DELETE FROM password_resets WHERE user_id = ? OR expires_at < now()', [user.id]);
+    await run(`INSERT INTO password_resets (token_hash, user_id, expires_at) VALUES (?, ?, now() + interval '${RESET_MINUTES} minutes')`,
+      [hashToken(token), user.id]);
+    await sendEmail({
+      to: user.email,
+      subject: 'Reset your North West Live Music password',
+      text: [
+        `Hi ${user.display_name},`,
+        '',
+        'Someone (hopefully you) asked to reset your password. Use this link to choose a new one:',
+        '',
+        `${siteUrl(req)}/reset/${token}`,
+        '',
+        `The link works once and expires in ${RESET_MINUTES} minutes.`,
+        "If you didn't ask for this, ignore this email and your password stays the same.",
+      ].join('\n'),
+    });
+  }
+  // Same answer whether or not the account exists, so this can't be used to find out who is a member.
+  res.render('auth/forgot', { title: 'Reset your password', email, sent: true, error: null });
+});
+
+async function findReset(token) {
+  if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  return get(`
+    SELECT r.user_id, u.display_name FROM password_resets r JOIN users u ON u.id = r.user_id
+    WHERE r.token_hash = ? AND r.expires_at > now() AND u.banned_at IS NULL
+  `, [hashToken(token)]);
+}
+
+const expiredLink = (res) => res.status(400).render('error', {
+  title: 'Link expired',
+  message: 'That reset link has expired or has already been used. Ask for a new one from the log-in page.',
+});
+
+router.get('/reset/:token', async (req, res) => {
+  const reset = await findReset(req.params.token);
+  if (!reset) return expiredLink(res);
+  res.render('auth/reset', { title: 'Choose a new password', token: req.params.token, name: reset.display_name, error: null });
+});
+
+router.post('/reset/:token', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
+  const reset = await findReset(req.params.token);
+  if (!reset) return expiredLink(res);
+  const password = String(req.body.password || '');
+  let error = null;
+  if (password.length < 8) error = 'Password must be at least 8 characters.';
+  else if (password !== String(req.body.password_confirm || '')) error = 'Passwords do not match.';
+  if (error) {
+    return res.status(400).render('auth/reset', { title: 'Choose a new password', token: req.params.token, name: reset.display_name, error });
+  }
+  await run('UPDATE users SET password_hash = ? WHERE id = ?', [hashPassword(password), reset.user_id]);
+  // Log out everywhere else and make every outstanding reset link useless.
+  await run('DELETE FROM sessions WHERE user_id = ?', [reset.user_id]);
+  await run('DELETE FROM password_resets WHERE user_id = ?', [reset.user_id]);
+  await createSession(res, reset.user_id);
+  setFlash(res, 'success', 'Password changed. You are now logged in.');
+  res.redirect('/');
 });
 
 router.post('/account/delete', requireLogin, async (req, res) => {

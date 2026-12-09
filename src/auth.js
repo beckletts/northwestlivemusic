@@ -66,8 +66,14 @@ const FIND_SESSION = `
   SELECT u.id, u.email, u.display_name, u.account_type, u.town,
     (SELECT COUNT(*) FROM messages m WHERE m.recipient_id = u.id AND m.read_at IS NULL) AS unread
   FROM sessions s JOIN users u ON u.id = s.user_id
-  WHERE s.token = ? AND s.expires_at > ?
+  WHERE s.token = ? AND s.expires_at > ? AND u.banned_at IS NULL
 `;
+
+/** Admins are named by email in the ADMIN_EMAILS environment variable (comma separated). */
+function isAdminEmail(email) {
+  const list = String(process.env.ADMIN_EMAILS || '').toLowerCase().split(',').map((e) => e.trim()).filter(Boolean);
+  return Boolean(email) && list.includes(String(email).toLowerCase());
+}
 
 /** Populates req.cookies, req.user, CSRF token and shared template locals. */
 async function sessionMiddleware(req, res, next) {
@@ -75,6 +81,7 @@ async function sessionMiddleware(req, res, next) {
 
   const token = req.cookies[SESSION_COOKIE];
   req.user = token && /^[a-f0-9]{64}$/.test(token) ? (await get(FIND_SESSION, [token, Date.now()])) || null : null;
+  if (req.user) req.user.is_admin = isAdminEmail(req.user.email);
 
   let csrf = req.cookies[CSRF_COOKIE];
   if (!csrf || !/^[a-f0-9]{48}$/.test(csrf)) {
@@ -124,6 +131,12 @@ function requireLogin(req, res, next) {
   res.redirect(`/login?next=${encodeURIComponent(nextUrl)}`);
 }
 
+function requireAdmin(req, res, next) {
+  if (req.user && req.user.is_admin) return next();
+  if (!req.user) return requireLogin(req, res, next);
+  res.status(403).render('error', { title: 'Forbidden', message: 'Only site admins can see that page.' });
+}
+
 // Very small in-memory limiter for login / signup attempts.
 const attempts = new Map();
 function rateLimit(limit, windowMs) {
@@ -156,6 +169,8 @@ module.exports = {
   sessionMiddleware,
   csrfProtection,
   requireLogin,
+  requireAdmin,
+  isAdminEmail,
   setFlash,
   rateLimit,
   purgeExpiredSessions,

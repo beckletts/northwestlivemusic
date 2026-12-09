@@ -25,6 +25,7 @@
               <button class="linkish small" type="submit">Delete</button>
             </form>
           <% } %>
+          <%- include('../partials/report-link', { type: 'post', id: p.id, ownerId: p.user_id }) %>
         </div>
       </article>
     <% }) %>

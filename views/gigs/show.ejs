@@ -41,6 +41,7 @@
       <% } else { %>
         <a class="btn btn-ghost btn-block" href="/messages/<%= gig.user_id %>?about=<%= encodeURIComponent('Gig: ' + gig.title) %>">Message <%= gig.poster %></a>
       <% } %>
+      <%- include('../partials/report-link', { type: 'gig', id: gig.id, ownerId: gig.user_id }) %>
     </aside>
   </div>
   <% if (more.length) { %>

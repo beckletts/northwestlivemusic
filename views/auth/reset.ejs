@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<section class="wrap narrow page-pad">
+  <h1>Choose a new password</h1>
+  <p class="lead">Hi <%= name %>. Pick a new password for your account.</p>
+  <% if (error) { %><div class="flash flash-error" role="alert"><%= error %></div><% } %>
+  <form method="post" action="/reset/<%= token %>" class="form card">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="field">
+      <label for="password">New password</label>
+      <input id="password" name="password" type="password" required minlength="8" autocomplete="new-password" autofocus>
+      <small class="muted">At least 8 characters.</small>
+    </div>
+    <div class="field">
+      <label for="password_confirm">Confirm new password</label>
+      <input id="password_confirm" name="password_confirm" type="password" required minlength="8" autocomplete="new-password">
+    </div>
+    <button class="btn btn-lg btn-block" type="submit">Save password and log in</button>
+  </form>
+</section>
+<%- include('../partials/foot') %>

@@ -7,6 +7,7 @@ const { test, before, after } = require('node:test');
 const assert = require('node:assert/strict');
 const { createApp } = require('../src/app');
 const { close } = require('../src/db');
+const { outbox } = require('../src/email');
 
 let server;
 let base;
@@ -305,4 +306,148 @@ test('hometown: new towns listed, "Other" takes a typed town', async () => {
   r = await c.post('/gigs/new', { title: 'Valley Night', venue_name: 'The Mill', town: 'Other', town_other: 'Bacup', gig_date: '2099-01-01' });
   assert.equal(r.res.status, 302);
   assert.match((await c.get('/gigs?town=Other')).text, /Valley Night/);
+});
+
+const futureDate = () => new Date(Date.now() + 7 * 864e5).toISOString().slice(0, 10);
+
+test('forgotten password: email link resets the password once', async () => {
+  const { c, email } = await signup('fan', 'Forgetful Fan');
+  outbox.length = 0;
+  const anon = client();
+
+  let r = await anon.post('/forgot', { email: email.toUpperCase() });
+  assert.equal(r.res.status, 200);
+  assert.match(r.text, /Check your email/);
+  assert.equal(outbox.length, 1);
+  assert.equal(outbox[0].to, email);
+  const token = /\/reset\/([a-f0-9]{64})/.exec(outbox[0].text)[1];
+
+  // Unknown addresses get the same page but no email.
+  r = await anon.post('/forgot', { email: 'nobody@example.com' });
+  assert.match(r.text, /Check your email/);
+  assert.equal(outbox.length, 1);
+
+  assert.equal((await anon.get(`/reset/${token}`)).res.status, 200);
+  r = await anon.post(`/reset/${token}`, { password: 'brandnewpass', password_confirm: 'different1' });
+  assert.equal(r.res.status, 400);
+  r = await anon.post(`/reset/${token}`, { password: 'brandnewpass', password_confirm: 'brandnewpass' });
+  assert.equal(r.res.status, 302);
+  assert.equal((await anon.get('/account')).res.status, 200, 'logged in after reset');
+  assert.equal((await c.get('/account')).res.status, 302, 'other sessions are logged out');
+
+  assert.equal((await anon.get(`/reset/${token}`)).res.status, 400, 'link works only once');
+  assert.equal((await anon.get(`/reset/${'0'.repeat(64)}`)).res.status, 400);
+  assert.equal((await client().post('/login', { email, password: 'brandnewpass' })).res.status, 302);
+  assert.equal((await client().post('/login', { email, password: 'longenough' })).res.status, 401);
+});
+
+test('honeypot field blocks bot sign-ups', async () => {
+  const r = await client().post('/signup', {
+    email: 'bot@example.com', display_name: 'Bot', account_type: 'fan', town: '',
+    password: 'longenough', password_confirm: 'longenough', terms: '1', company_website: 'http://spam.example',
+  });
+  assert.equal(r.res.status, 400);
+  assert.equal((await client().post('/login', { email: 'bot@example.com', password: 'longenough' })).res.status, 401);
+});
+
+test('message emails: first unread message only, and can be turned off', async () => {
+  const a = await signup('artist', 'Chatty Band');
+  const b = await signup('venue', 'Quiet Venue');
+  outbox.length = 0;
+  await a.c.post(`/messages/${b.id}`, { body: 'Hi, any dates in March?' });
+  await a.c.post(`/messages/${b.id}`, { body: 'Also April.' });
+  assert.equal(outbox.length, 1, 'one email for a burst of messages');
+  assert.equal(outbox[0].to, b.email);
+  assert.match(outbox[0].subject, /Chatty Band/);
+  assert.match(outbox[0].text, /any dates in March/);
+
+  await b.c.get(`/messages/${a.id}`); // reads them
+  await a.c.post(`/messages/${b.id}`, { body: 'Following up!' });
+  assert.equal(outbox.length, 2, 'emails again once the earlier ones were read');
+
+  await b.c.get(`/messages/${a.id}`);
+  const off = await b.c.post('/account', { display_name: 'Quiet Venue', account_type: 'venue', town: '' });
+  assert.equal(off.res.status, 302);
+  assert.doesNotMatch((await b.c.get('/account')).text, /name="email_notifications" value="1" checked/);
+  await a.c.post(`/messages/${b.id}`, { body: 'Hello?' });
+  assert.equal(outbox.length, 2, 'no email when turned off');
+});
+
+test('reports, admin review, remove, ban and unban', async () => {
+  const admin = await signup('fan', 'Site Admin');
+  process.env.ADMIN_EMAILS = `someone@else.com, ${admin.email.toUpperCase()}`;
+  try {
+    const owner = await signup('promoter', 'Dodgy Promoter');
+    const reporter = await signup('fan', 'Watchful Fan');
+    const gigPath = (await owner.c.post('/gigs/new', { title: 'Totally Real Gig', venue_name: 'Nowhere', town: 'Bury', gig_date: futureDate() }))
+      .res.headers.get('location');
+    const gigId = gigPath.split('/').pop();
+
+    // Reporting
+    assert.match((await reporter.c.get(gigPath)).text, /href="\/report\?type=gig&amp;id=\d+"/);
+    assert.doesNotMatch((await owner.c.get(gigPath)).text, /\/report\?type=gig/, 'no report link on your own post');
+    assert.equal((await reporter.c.get(`/report?type=gig&id=${gigId}`)).res.status, 200);
+    assert.equal((await reporter.c.get('/report?type=nope&id=1')).res.status, 404);
+    assert.equal((await owner.c.get(`/report?type=gig&id=${gigId}`)).res.status, 400);
+    assert.equal((await reporter.c.post('/report', { type: 'gig', id: gigId })).res.status, 400, 'reason required');
+    outbox.length = 0;
+    let r = await reporter.c.post('/report', { type: 'gig', id: gigId, reason: 'scam', details: 'Venue does not exist' });
+    assert.equal(r.res.status, 302);
+    assert.deepEqual(outbox.map((m) => m.to).sort(), [admin.email.toUpperCase(), 'someone@else.com'], 'each admin is emailed');
+    await reporter.c.post('/report', { type: 'gig', id: gigId, reason: 'spam' }); // duplicate is ignored
+    assert.equal(outbox.length, 2);
+
+    // Only admins see the admin pages
+    assert.equal((await reporter.c.get('/admin')).res.status, 403);
+    assert.equal((await client().get('/admin')).res.status, 302);
+    assert.equal((await reporter.c.post('/admin/remove', { type: 'gig', id: gigId })).res.status, 403);
+    let page = await admin.c.get('/admin');
+    assert.equal(page.res.status, 200);
+    assert.match(page.text, /Totally Real Gig/);
+    assert.match(page.text, /Venue does not exist/);
+    assert.match((await admin.c.get('/')).text, /href="\/admin"/, 'admin link in menu');
+
+    // Dismiss, then report again and remove
+    await admin.c.post('/admin/reports/dismiss', { type: 'gig', id: gigId });
+    assert.doesNotMatch((await admin.c.get('/admin')).text, /Totally Real Gig/);
+    await reporter.c.post('/report', { type: 'gig', id: gigId, reason: 'scam' });
+    r = await admin.c.post('/admin/remove', { type: 'gig', id: gigId, back: 'admin' });
+    assert.equal(r.res.status, 302);
+    assert.equal((await client().get(gigPath)).res.status, 404);
+    page = await admin.c.get('/admin');
+    assert.doesNotMatch(page.text, /Totally Real Gig/);
+    assert.match(page.text, /resolved/);
+
+    // Ban: logged out, cannot log in, hidden from the public
+    await owner.c.post('/market/new', { kind: 'sale', category: 'Guitars', title: 'Suspicious Strat', price: '50', town: 'Bury' });
+    assert.match((await client().get('/market?q=Suspicious')).text, /Suspicious Strat/);
+    assert.equal((await reporter.c.post(`/admin/users/${owner.id}/ban`)).res.status, 403);
+    r = await admin.c.post(`/admin/users/${owner.id}/ban`, { purge: '1' });
+    assert.equal(r.res.status, 302);
+    assert.equal((await owner.c.get('/account')).res.status, 302, 'banned member is logged out');
+    r = await client().post('/login', { email: owner.email, password: 'longenough' });
+    assert.equal(r.res.status, 403);
+    assert.match(r.text, /suspended/);
+    assert.equal((await client().get(`/u/${owner.id}`)).res.status, 404);
+    assert.equal((await admin.c.get(`/u/${owner.id}`)).res.status, 200);
+    assert.doesNotMatch((await client().get('/market?q=Suspicious')).text, /Suspicious Strat/, 'purge removed their listing');
+    outbox.length = 0;
+    await client().post('/forgot', { email: owner.email });
+    assert.equal(outbox.length, 0, 'banned members cannot reset their password');
+
+    // Admins cannot be banned
+    await admin.c.post(`/admin/users/${admin.id}/ban`);
+    assert.equal((await admin.c.get('/account')).res.status, 200);
+
+    // Members list and unban
+    assert.match((await admin.c.get('/admin/users?banned=1')).text, /Dodgy Promoter/);
+    await admin.c.post(`/admin/users/${owner.id}/unban`, { back: 'users' });
+    assert.equal((await client().post('/login', { email: owner.email, password: 'longenough' })).res.status, 302);
+
+    // Report a member and a forum post
+    assert.equal((await reporter.c.post('/report', { type: 'user', id: owner.id, reason: 'abuse' })).res.status, 302);
+    assert.match((await admin.c.get('/admin')).text, /Dodgy Promoter/);
+  } finally {
+    delete process.env.ADMIN_EMAILS;
+  }
 });

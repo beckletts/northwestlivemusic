@@ -150,6 +150,9 @@ input, select, textarea {
 input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 107, 53, .18); }
 textarea { resize: vertical; }
 input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accent); }
+.hp { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.right { text-align: right; }
+.cf-turnstile { min-height: 65px; }
 .check { display: flex; gap: .6rem; align-items: center; font-size: .95rem; }
 fieldset { border: 0; margin: 0; padding: 0; }
 .type-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
@@ -425,3 +428,23 @@ a.tag:hover { border-color: var(--accent); text-decoration: none; }
 .footer-links { list-style: none; margin: 0; padding: 0; display: grid; gap: .4rem; font-size: .92rem; }
 .footer-links a { color: #c8cbd2; }
 @media (max-width: 700px) { .footer-inner { grid-template-columns: 1fr 1fr; } .footer-inner > :first-child { grid-column: 1 / -1; } }
+
+/* Reports & admin */
+.report-actions { display: flex; gap: 1rem; align-items: center; margin-top: .6rem; }
+.report-actions form { display: inline; }
+.danger-text { color: var(--danger); }
+.radio-list { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.report-target p { margin: .2rem 0; }
+.admin-tabs { display: flex; gap: .5rem; margin-bottom: 1.2rem; }
+.stack { display: grid; gap: 1rem; }
+.report-head { display: flex; flex-wrap: wrap; gap: .6rem; align-items: baseline; }
+.report-item .excerpt { white-space: pre-line; margin: .6rem 0; }
+.report-list { margin: .6rem 0 1rem; padding-left: 1.1rem; display: grid; gap: .4rem; }
+.report-item .owner-actions { flex-wrap: wrap; }
+.table-wrap { overflow-x: auto; }
+.admin-table { width: 100%; border-collapse: collapse; }
+.admin-table th, .admin-table td { text-align: left; padding: .6rem .7rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+.admin-table th { font-size: .85rem; color: var(--muted); font-weight: 600; }
+.admin-table form { display: flex; gap: .5rem; align-items: center; }
+.admin-box { display: flex; flex-wrap: wrap; gap: .8rem; align-items: center; margin-top: .6rem; }
+.admin-box form { display: inline; }

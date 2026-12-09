@@ -12,9 +12,11 @@ A community website for the North West of England's live music scene: bands, ven
 | **Connect board** (`/board`) | "Acts wanted", "Looking for gigs", "Band member wanted" and "Services offered" posts. Reply privately, close when filled. |
 | **Gear marketplace** (`/market`) | For sale / wanted / swap listings with category, condition, price, location and photo link. Filter, sort and mark as sold. |
 | **Forum** (`/forum`) | Categories, threads, replies and pagination. |
-| **Messages** (`/messages`) | Private one-to-one chat with live updates (no page reload) and unread badges. Start a chat from any profile, gig, listing or board post. |
+| **Messages** (`/messages`) | Private one-to-one chat with live updates (no page reload) and unread badges. Start a chat from any profile, gig, listing or board post. Members get an email about new messages (one per batch of unread messages), which they can turn off on their account page. |
+| **Password reset** (`/forgot`) | Emails a one-time link that expires after an hour. Using it logs out every other session. |
+| **Reporting & admin** (`/admin`) | A *Report* link on every gig, listing, board post, forum post and profile. Admins get an email for each new report and review them at `/admin`: remove the item, ban the member (optionally deleting everything they posted), or dismiss. Admins also get *Remove* and *Ban* buttons on the pages themselves, and can search members and unban at `/admin/users`. |
 
-Security basics are built in: scrypt password hashing, HTTP-only session cookies, CSRF protection on every form, a rate limit on login and signup, output escaping, a strict Content-Security-Policy, and ownership checks on every edit and delete.
+Security basics are built in: bot protection on sign-up and password reset (a hidden honeypot field, plus Cloudflare Turnstile when configured), scrypt password hashing, HTTP-only session cookies, CSRF protection on every form, a rate limit on login and signup, output escaping, a strict Content-Security-Policy, and ownership checks on every edit and delete.
 
 ## Tech
 
@@ -48,6 +50,14 @@ npm run seed -- --force  # wipe everything and reseed
 | `PORT` | `3000` | HTTP port |
 | `DB_DIR` | `data/pg` | Where the local embedded Postgres keeps its data (`:memory:` for none). Ignored on Netlify |
 | `DATABASE_URL` | — | Postgres connection string (the live Neon database). When set, it is used instead of the local database |
+| `ADMIN_EMAILS` | — | Comma-separated emails of the site admins. They see the Admin page, and get an email about each new report |
+| `EMAIL_FROM` | — | Sender for emails, e.g. `North West Live Music <hello@example.co.uk>`. Must be an address or domain verified with your email provider |
+| `RESEND_API_KEY` | — | Send email with [Resend](https://resend.com) (needs a domain you own) |
+| `BREVO_API_KEY` | — | Or send with [Brevo](https://www.brevo.com) (can send from a single verified address). Used if `RESEND_API_KEY` is not set |
+| `SITE_URL` | the request's host | Base URL used for links in emails, e.g. `https://northwestbands.netlify.app` |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | — | Turn on Cloudflare Turnstile ("verify you are human") on sign-up and password reset |
+
+Without an email key, nothing is sent; in development the email is printed to the console instead, so you can click the reset link from there.
 
 ## Deploying (Netlify)
 
@@ -84,7 +94,6 @@ test/                node:test integration tests
 ## Ideas for next steps
 
 - Photo uploads for gear listings and profiles (they currently take an image URL)
-- Email verification and password reset (needs an email provider)
-- Moderation tools: report button, admin role, ban/hide content
+- Email verification on sign-up
 - Calendar (.ics) export and "going" / "interested" on gigs
 - Real-time chat over WebSockets (the chat currently polls every 4 seconds)
