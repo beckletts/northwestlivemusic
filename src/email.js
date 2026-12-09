@@ -17,20 +17,23 @@ function parseFrom(from) {
   return m ? { name: m[1].replace(/^"|"$/g, ''), email: m[2] } : { name: 'North West Live Music', email: from.trim() };
 }
 
+// Keys pasted into a dashboard often pick up a stray space or line break.
+const env = (name) => String(process.env[name] || '').trim();
+
 function provider() {
-  if (process.env.RESEND_API_KEY) return 'resend';
-  if (process.env.BREVO_API_KEY) return 'brevo';
+  if (env('RESEND_API_KEY')) return 'resend';
+  if (env('BREVO_API_KEY')) return 'brevo';
   return null;
 }
 
-const isConfigured = () => Boolean(provider() && process.env.EMAIL_FROM);
+const isConfigured = () => Boolean(provider() && env('EMAIL_FROM'));
 
 async function sendEmail({ to, subject, text }) {
   if (process.env.NODE_ENV === 'test') {
     outbox.push({ to, subject, text });
     return true;
   }
-  const from = process.env.EMAIL_FROM;
+  const from = env('EMAIL_FROM');
   if (!isConfigured()) {
     if (process.env.NODE_ENV !== 'production') console.log(`[email not configured] To: ${to}\nSubject: ${subject}\n\n${text}\n`);
     else console.warn(`Email not sent (set ${from ? 'RESEND_API_KEY or BREVO_API_KEY' : 'EMAIL_FROM'}): ${subject}`);
@@ -44,11 +47,11 @@ async function sendEmail({ to, subject, text }) {
   let body;
   if (provider() === 'resend') {
     url = 'https://api.resend.com/emails';
-    headers = { Authorization: `Bearer ${process.env.RESEND_API_KEY}` };
+    headers = { Authorization: `Bearer ${env('RESEND_API_KEY')}` };
     body = { from, to: [to], subject, text, html };
   } else {
     url = 'https://api.brevo.com/v3/smtp/email';
-    headers = { 'api-key': process.env.BREVO_API_KEY };
+    headers = { 'api-key': env('BREVO_API_KEY') };
     body = { sender: parseFrom(from), to: [{ email: to }], subject, textContent: text, htmlContent: html };
   }
   try {
@@ -59,7 +62,11 @@ async function sendEmail({ to, subject, text }) {
       signal: AbortSignal.timeout(6000),
     });
     if (!res.ok) {
-      console.error(`Email to provider failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+      let hint = '';
+      if (res.status === 401 && provider() === 'brevo' && env('BREVO_API_KEY').startsWith('xsmtpsib-')) {
+        hint = ' BREVO_API_KEY is an SMTP key; create an API key (starts xkeysib-) under SMTP & API > API Keys.';
+      }
+      console.error(`Email to provider failed (${res.status}): ${(await res.text()).slice(0, 300)}${hint}`);
       return false;
     }
     return true;
