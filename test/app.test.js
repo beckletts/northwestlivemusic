@@ -688,3 +688,20 @@ test('music links on profiles', async () => {
   await c.post('/account', base);
   assert.doesNotMatch((await client().get(`/u/${id}`)).text, /music-card/);
 });
+
+test('privacy policy page', async () => {
+  delete process.env.CONTACT_EMAIL;
+  const page = await client().get('/privacy');
+  assert.equal(page.res.status, 200);
+  assert.match(page.text, /Privacy policy/);
+  assert.match(page.text, /nwlm_sid/);
+  assert.doesNotMatch(page.text, /Admin only/, 'the setup warning is for admins only');
+  assert.match((await client().get('/')).text, /href="\/privacy"/);
+  assert.match((await client().get('/signup')).text, /href="\/privacy"/);
+  assert.match((await client().get('/sitemap.xml')).text, /\/privacy</);
+  process.env.CONTACT_EMAIL = 'hello@example.com';
+  assert.match((await client().get('/privacy')).text, /mailto:hello@example\.com/);
+  process.env.CONTACT_EMAIL = 'bad"><script>@x.y';
+  assert.doesNotMatch((await client().get('/privacy')).text, /<script>@/);
+  delete process.env.CONTACT_EMAIL;
+});

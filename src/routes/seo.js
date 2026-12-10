@@ -47,6 +47,7 @@ router.get('/sitemap.xml', async (req, res) => {
     ['/board', null, 'daily', '0.7'],
     ['/forum', null, 'daily', '0.6'],
     ['/guidelines', null, 'yearly', '0.2'],
+    ['/privacy', null, 'yearly', '0.1'],
     ...gigs.map((g) => [`/gigs/${g.id}`, g.created_at, 'weekly', '0.8']),
     ...listings.map((l) => [`/market/${l.id}`, l.created_at, 'weekly', '0.6']),
     ...board.map((b) => [`/board/${b.id}`, b.created_at, 'weekly', '0.5']),

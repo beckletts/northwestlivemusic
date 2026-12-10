@@ -88,4 +88,14 @@ router.get('/u/:id', async (req, res) => {
 
 router.get('/guidelines', (req, res) => res.render('guidelines', { title: 'Community guidelines' }));
 
+router.get('/privacy', (req, res) => {
+  const email = String(process.env.CONTACT_EMAIL || '').trim();
+  res.render('privacy', {
+    title: 'Privacy policy',
+    contactEmail: /^[^\s@<>"]+@[^\s@<>"]+\.[^\s@<>"]+$/.test(email) ? email : '',
+    owner: String(process.env.SITE_OWNER || '').trim().slice(0, 120),
+    meta: { description: 'What North West Live Music collects about you, why, who we share it with and your rights.' },
+  });
+});
+
 module.exports = router;

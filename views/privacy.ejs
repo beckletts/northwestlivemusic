@@ -1,0 +1,80 @@
+<%- include('partials/head') %>
+<% const contact = contactEmail ? `<a href="mailto:${contactEmail}">${contactEmail}</a>` : ''; %>
+<section class="wrap narrow page-pad">
+  <h1>Privacy policy</h1>
+  <p class="lead">What we collect about you, why, who else handles it, and how to get it changed or deleted. Written in plain English.</p>
+  <p class="muted small">Last updated 10 December 2026.</p>
+
+  <% if (!contactEmail && locals.currentUser && currentUser.is_admin) { %>
+    <div class="flash flash-error"><strong>Admin only:</strong> no contact email is set, so this page has no way for people to reach you. Add a <code>CONTACT_EMAIL</code> environment variable in Netlify (and optionally <code>SITE_OWNER</code> with your name) and redeploy.</div>
+  <% } %>
+
+  <div class="card guidelines">
+    <h2 class="h3">Who we are</h2>
+    <p>North West Live Music (<%= siteUrl.replace(/^https?:\/\//, '') %>) is a community site for bands, artists, DJs, venues, promoters and fans in the North West of England<% if (owner) { %>, run by <%= owner %><% } %>. We are the "controller" of the personal information described here, which means we decide how it is used and are responsible for looking after it.</p>
+    <p><% if (contactEmail) { %>For anything about your data, email <%- contact %>.<% } else { %>For anything about your data, contact the people who run the site.<% } %></p>
+
+    <h2 class="h3">What we collect</h2>
+    <ul>
+      <li><strong>Your account:</strong> email address, display name, password (stored only as a secure scrambled "hash", never as the password itself), account type and town.</li>
+      <li><strong>Your profile, if you fill it in:</strong> genres, bio, website, venue capacity, profile picture and music links.</li>
+      <li><strong>What you post:</strong> gigs, gear listings, connect board posts, forum threads and replies, and the photos you upload with them. All of this is public.</li>
+      <li><strong>Private messages</strong> you send and receive. Only you and the other person can read them, though our admins can see a message if it is reported to them.</li>
+      <li><strong>Reports</strong> you make about content or members, and any action we take on them.</li>
+      <li><strong>Visit statistics:</strong> which pages are viewed, how many people visit each day and which websites sent them. See "Statistics" below. We do not build a profile of you from this.</li>
+    </ul>
+    <p>Photos are cleaned when you upload them: we remove hidden information such as the GPS location your phone may have saved in the picture.</p>
+
+    <h2 class="h3">Why we use it, and our legal basis</h2>
+    <ul>
+      <li><strong>To run your account and the site</strong> (logging in, showing your posts, delivering messages, password resets). Legal basis: <em>contract</em>, because it's needed to provide the service you signed up for.</li>
+      <li><strong>To email you</strong> when someone sends you a message (you can turn this off on your account page) and to send password reset links. Legal basis: <em>contract</em>.</li>
+      <li><strong>To keep the site safe</strong>: blocking spam sign-ups, dealing with reports, removing content that breaks the <a href="/guidelines">community guidelines</a>, and suspending accounts. Legal basis: <em>legitimate interests</em> in protecting members and the site.</li>
+      <li><strong>To understand how the site is used</strong> with anonymous visit counts. Legal basis: <em>legitimate interests</em> in improving the site.</li>
+    </ul>
+    <p>We never sell your information, show you adverts, or use it for marketing. If that ever changes we will ask you first.</p>
+
+    <h2 class="h3">Cookies</h2>
+    <p>We only use cookies the site needs to work, so we don't ask for permission first:</p>
+    <ul>
+      <li><code>nwlm_sid</code> keeps you logged in (lasts 30 days, or until you log out).</li>
+      <li><code>nwlm_csrf</code> protects forms from being submitted by other websites (lasts up to a year).</li>
+      <li><code>nwlm_flash</code> shows one-off messages like "Profile saved" (lasts a minute).</li>
+    </ul>
+    <p>We don't use advertising or tracking cookies. On sign-up and some other forms, Cloudflare's spam check may run, and it may set its own cookie to tell people from bots. Music and video players on profiles only load, and so can only set their own cookies, if you press <strong>Play</strong>.</p>
+
+    <h2 class="h3">Statistics</h2>
+    <p>To count daily visitors without cookies, we combine your IP address and browser type with a random code that changes every day, and keep only a scrambled result. The daily code is deleted after that day, so the result can't be turned back into your IP address or linked across days. We don't store IP addresses in our database. We also don't count visits from admins or from search engine robots.</p>
+
+    <h2 class="h3">Who else handles your data</h2>
+    <p>We use these companies to run the site. They only process data on our instructions:</p>
+    <ul>
+      <li><strong>Netlify</strong> hosts the website and stores uploaded photos. Like any web host it briefly logs requests, including IP addresses, for security and troubleshooting.</li>
+      <li><strong>Neon</strong> hosts our database.</li>
+      <li><strong>Brevo</strong> sends our emails (message alerts and password resets).</li>
+      <li><strong>Cloudflare</strong> runs the spam check on some forms.</li>
+    </ul>
+    <p>Some of these companies are based in, or use servers in, the United States. Where data leaves the UK it is protected by the safeguards UK law requires, such as the UK–US "data bridge" or standard contract clauses.</p>
+    <p>If you add music links, when you save your profile we ask that service (Spotify, SoundCloud, Mixcloud or YouTube) for the track's title and cover picture. Only the link is sent. We'd only share information with anyone else if the law required it, for example a valid request from the police.</p>
+
+    <h2 class="h3">How long we keep it</h2>
+    <ul>
+      <li>Your account, profile, posts and messages are kept until you delete them or delete your account.</li>
+      <li><strong>Deleting your account</strong> (on your <a href="/account">account page</a>) permanently removes your profile, posts, listings, forum posts, messages and photos straight away. Reports you made stay, without your name, so we keep a record of moderation decisions.</li>
+      <li>Login sessions expire after 30 days, and password reset links after 60 minutes.</li>
+      <li>Visit statistics are anonymous totals and are kept to show trends over time.</li>
+      <li>Copies may remain in database backups for a short time after deletion before they are overwritten.</li>
+    </ul>
+
+    <h2 class="h3">Your rights</h2>
+    <p>Under UK data protection law you can ask to see the information we hold about you, have it corrected, have it deleted, object to how we use it, or receive a copy to take elsewhere. You can change or delete most of it yourself from your <a href="/account">account page</a>. For anything else<% if (contactEmail) { %>, email <%- contact %><% } else { %>, contact us<% } %> and we'll reply within a month.</p>
+    <p>If you're unhappy with how we've handled your data, please tell us first so we can put it right. You can also complain to the Information Commissioner's Office at <a href="https://ico.org.uk/make-a-complaint/" target="_blank" rel="noopener">ico.org.uk</a> or on 0303 123 1113.</p>
+
+    <h2 class="h3">Children</h2>
+    <p>You must be 13 or over to create an account.</p>
+
+    <h2 class="h3">Changes</h2>
+    <p>If we change this policy, we'll update the date at the top. If the change is significant, we'll tell members on the site or by email.</p>
+  </div>
+</section>
+<%- include('partials/foot') %>
