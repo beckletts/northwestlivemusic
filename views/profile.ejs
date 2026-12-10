@@ -48,6 +48,12 @@
     <div>
       <h2>About</h2>
       <% if (member.bio) { %><div class="prose"><%= member.bio %></div><% } else { %><p class="muted">No bio yet.</p><% } %>
+      <% if (music.length) { %>
+        <h2 class="mt">Listen</h2>
+        <div class="music-list">
+          <% for (const m of music) { %><%- include('partials/music-card', { m, name: member.display_name }) %><% } %>
+        </div>
+      <% } %>
       <% if (board.length) { %>
         <h2 class="mt">On the connect board</h2>
         <ul class="stack-list">

@@ -505,3 +505,26 @@ a.stat-tile:hover { border-color: var(--accent); text-decoration: none; }
 .gallery-thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .gig-poster { margin: 0 0 1.2rem; }
 .gig-poster img { display: block; max-width: 100%; max-height: 560px; border-radius: var(--radius); border: 1px solid var(--border); }
+
+/* Music and video players on profiles */
+.music-list { display: grid; gap: .75rem; margin-top: .5rem; }
+.music-card {
+  display: grid; grid-template-columns: 72px 1fr; gap: .9rem; align-items: center;
+  padding: .7rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm);
+}
+.music-thumb { width: 72px; height: 72px; object-fit: cover; border-radius: 6px; background: var(--surface-2); }
+.music-thumb-blank { display: grid; place-items: center; font-size: 1.8rem; color: var(--muted); }
+.music-info { display: grid; gap: .2rem; min-width: 0; }
+.music-provider { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; }
+.music-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-actions { display: flex; flex-wrap: wrap; gap: .4rem .9rem; align-items: center; margin-top: .2rem; }
+.music-spotify .music-provider { color: #1ed760; }
+.music-soundcloud .music-provider { color: #ff7a33; }
+.music-mixcloud .music-provider { color: #7b8cff; }
+.music-youtube .music-provider { color: #ff4e45; }
+.music-apple .music-provider { color: #fa5a70; }
+.music-bandcamp .music-provider { color: #4cc3e0; }
+.music-card.is-playing { display: block; padding: 0; overflow: hidden; }
+.music-card iframe { display: block; width: 100%; border: 0; background: var(--bg-2); }
+.music-fields { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
+.music-fields legend { font-weight: 700; margin-bottom: .3rem; padding: 0; }

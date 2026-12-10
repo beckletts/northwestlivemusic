@@ -638,3 +638,53 @@ test('DJs: sign up, directory filter and "DJ wanted" posts', async () => {
   assert.match(list.text, /pill-dj-wanted/);
   assert.match((await client().get('/')).text, /DJs/);
 });
+
+test('music links: only real share links become players', () => {
+  const { parseMusicLink } = require('../src/music');
+  const yt = parseMusicLink('https://youtu.be/dQw4w9WgXcQ?si=abc');
+  assert.equal(yt.embed, 'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1&rel=0');
+  assert.equal(parseMusicLink('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=10').url, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+  assert.equal(parseMusicLink('https://www.youtube.com/@SomeBand').embed, '');
+  const sp = parseMusicLink('https://open.spotify.com/intl-de/track/4uLU6hMCjMI75M1A2tKUQC?si=x');
+  assert.equal(sp.embed, 'https://open.spotify.com/embed/track/4uLU6hMCjMI75M1A2tKUQC?theme=0');
+  assert.equal(sp.height, 152);
+  const sc = parseMusicLink('https://soundcloud.com/some-band/first-demo?utm=1');
+  assert.equal(sc.url, 'https://soundcloud.com/some-band/first-demo');
+  assert.match(sc.embed, /^https:\/\/w\.soundcloud\.com\/player\/\?url=https%3A%2F%2Fsoundcloud\.com%2Fsome-band%2Ffirst-demo&/);
+  const mc = parseMusicLink('https://www.mixcloud.com/dj-someone/friday-mix/');
+  assert.match(mc.embed, /feed=%2Fdj-someone%2Ffriday-mix%2F/);
+  assert.equal(parseMusicLink('https://www.mixcloud.com/dj-someone/').embed, '');
+  assert.match(parseMusicLink('https://music.apple.com/gb/album/some-album/123456789?i=987').embed, /^https:\/\/embed\.music\.apple\.com\/gb\/album\/some-album\/123456789\?i=987$/);
+  assert.equal(parseMusicLink('https://someband.bandcamp.com/album/demo').provider, 'bandcamp');
+  for (const bad of [
+    'javascript:alert(1)', 'https://evil.example/watch?v=dQw4w9WgXcQ', 'https://open.spotify.com.evil.example/track/4uLU6hMCjMI75M1A2tKUQC',
+    'https://youtube.com/watch?v=<script>', 'https://soundcloud.com/a/b/c/d', 'https://soundcloud.com/a/"onload=x',
+    'https://open.spotify.com/track/short', 'https://user:pw@soundcloud.com/a/b', 'not a link',
+  ]) assert.equal(parseMusicLink(bad), null, bad);
+});
+
+test('music links on profiles', async () => {
+  const { c, id } = await signup('dj', 'Music DJ');
+  const base = { display_name: 'Music DJ', account_type: 'dj', town: 'Bolton' };
+  const bad = await c.post('/account', { ...base, music_1: 'https://evil.example/x' });
+  assert.equal(bad.res.status, 400);
+  assert.match(bad.text, /isn&#39;t a link we can show/);
+  assert.match(bad.text, /value="https:\/\/evil\.example\/x"/, 'the typed link is kept so it can be fixed');
+  const ok = await c.post('/account', {
+    ...base, music_1: 'https://www.mixcloud.com/dj-someone/friday-mix/', music_2: 'https://youtu.be/dQw4w9WgXcQ', music_3: 'https://someband.bandcamp.com',
+  });
+  assert.equal(ok.res.status, 302);
+  const page = (await client().get(`/u/${id}`)).text;
+  assert.match(page, /Listen/);
+  assert.match(page, /data-embed="https:\/\/player-widget\.mixcloud\.com\/widget\/iframe\/\?hide_cover=1&amp;autoplay=1&amp;feed=%2Fdj-someone%2Ffriday-mix%2F"/);
+  assert.match(page, /data-embed="https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ/);
+  assert.match(page, /Open on Bandcamp/);
+  assert.doesNotMatch(page, /<iframe/, 'players load only when someone presses play');
+  const account = (await c.get('/account')).text;
+  assert.match(account, /value="https:\/\/youtu\.be\/dQw4w9WgXcQ"|value="https:\/\/www\.youtube\.com\/watch\?v=dQw4w9WgXcQ"/);
+  const csp = (await client().get(`/u/${id}`)).res.headers.get('content-security-policy');
+  assert.match(csp, /frame-src [^;]*https:\/\/www\.youtube-nocookie\.com/);
+  // Clearing the fields removes the players.
+  await c.post('/account', base);
+  assert.doesNotMatch((await client().get(`/u/${id}`)).text, /music-card/);
+});

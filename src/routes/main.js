@@ -6,6 +6,7 @@ const { TOWNS, ACCOUNT_TYPES } = require('../constants');
 const { clean, today, likeTerm, numericParam, townWhere } = require('../helpers');
 
 const { profileMeta } = require('../meta');
+const { savedLinks } = require('../music');
 
 const router = express.Router();
 router.param('id', numericParam);
@@ -69,7 +70,7 @@ router.get('/directory', async (req, res) => {
 router.get('/u/:id', async (req, res) => {
   const id = Number(req.params.id);
   const member = await get(
-    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at, banned_at, avatar_key FROM users WHERE id = ?',
+    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at, banned_at, avatar_key, music_links FROM users WHERE id = ?',
     [id],
   );
   if (member && member.banned_at && !req.user?.is_admin) {
@@ -82,7 +83,7 @@ router.get('/u/:id', async (req, res) => {
     all('SELECT * FROM board_posts WHERE user_id = ? AND closed = 0 ORDER BY created_at DESC LIMIT 10', [id]),
     get('SELECT COUNT(*) AS n FROM forum_posts WHERE user_id = ?', [id]),
   ]);
-  res.render('profile', { title: member.display_name, member, gigs, listings, board, postCount: posts.n, meta: profileMeta(member, res.locals.siteUrl) });
+  res.render('profile', { title: member.display_name, member, music: savedLinks(member.music_links), gigs, listings, board, postCount: posts.n, meta: profileMeta(member, res.locals.siteUrl) });
 });
 
 router.get('/guidelines', (req, res) => res.render('guidelines', { title: 'Community guidelines' }));

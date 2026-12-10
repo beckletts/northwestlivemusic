@@ -42,6 +42,14 @@
       <label for="website">Website or social link</label>
       <input id="website" name="website" type="url" value="<%= values.website %>" placeholder="https://">
     </div>
+    <fieldset class="field music-fields">
+      <legend>Music and videos <span class="muted small">(up to 4)</span></legend>
+      <p class="hint muted small">Paste share links from Spotify, SoundCloud, Mixcloud, YouTube, Apple Music or Bandcamp. They show as players on your profile, so people can hear you before they book you.</p>
+      <% const musicIn = values.music_inputs || []; %>
+      <% for (let i = 1; i <= 4; i++) { %>
+        <input name="music_<%= i %>" type="url" maxlength="600" value="<%= musicIn[i - 1] || '' %>" aria-label="Music link <%= i %>" placeholder="<%= ['https://soundcloud.com/your-name/your-track', 'https://www.mixcloud.com/your-name/your-mix/', 'https://open.spotify.com/artist/…', 'https://www.youtube.com/watch?v=…'][i - 1] %>">
+      <% } %>
+    </fieldset>
     <label class="check">
       <input type="checkbox" name="email_notifications" value="1" <%= values.email_notifications === false ? '' : 'checked' %>>
       Email me when someone sends me a message

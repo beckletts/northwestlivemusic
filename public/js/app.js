@@ -228,3 +228,25 @@
   setInterval(() => { if (!document.hidden) poll(); }, 4000);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 }());
+
+// Music players: load the provider's player only when someone presses play.
+(function () {
+  const allowed = /^https:\/\/(open\.spotify\.com|www\.youtube-nocookie\.com|w\.soundcloud\.com|player-widget\.mixcloud\.com|embed\.music\.apple\.com)\//;
+  document.querySelectorAll('.music-card[data-embed]').forEach((card) => {
+    const btn = card.querySelector('.music-play');
+    if (!btn || !allowed.test(card.dataset.embed)) return;
+    btn.hidden = false;
+    btn.addEventListener('click', () => {
+      const frame = document.createElement('iframe');
+      frame.src = card.dataset.embed;
+      frame.title = card.dataset.title || 'Music player';
+      frame.allow = 'autoplay; encrypted-media; fullscreen; picture-in-picture; clipboard-write';
+      frame.setAttribute('allowfullscreen', '');
+      frame.referrerPolicy = 'strict-origin-when-cross-origin';
+      if (card.dataset.ratio) frame.style.aspectRatio = card.dataset.ratio;
+      else frame.height = card.dataset.height || 166;
+      card.replaceChildren(frame);
+      card.classList.add('is-playing');
+    });
+  });
+}());

@@ -8,6 +8,9 @@ const { checkHuman } = require('../spam');
 const { applyPhotoField, deleteUploads, uploadsOf, photoList } = require('../uploads');
 const { ACCOUNT_TYPES } = require('../constants');
 const { clean, isHttpUrl, readTown } = require('../helpers');
+const { readMusicLinks, savedLinks, MAX_LINKS } = require('../music');
+
+const musicInputs = (body) => Array.from({ length: MAX_LINKS }, (_, i) => clean(body[`music_${i + 1}`], 600)).filter(Boolean);
 const {
   hashPassword, verifyPassword, createSession, destroySession, requireLogin, setFlash, rateLimit,
 } = require('../auth');
@@ -97,6 +100,7 @@ router.post('/logout', async (req, res) => {
 
 router.get('/account', requireLogin, async (req, res) => {
   const values = await get('SELECT * FROM users WHERE id = ?', [req.user.id]);
+  values.music_inputs = savedLinks(values.music_links).map((l) => l.url);
   res.render('auth/account', { title: 'Your account', values, errors: [] });
 });
 
@@ -118,18 +122,22 @@ router.post('/account', requireLogin, async (req, res) => {
   values.town = town.town;
   if (town.error) errors.push(town.error);
   if (!isHttpUrl(values.website)) errors.push('Website must start with http:// or https://');
+  const saved = await get('SELECT music_links FROM users WHERE id = ?', [req.user.id]);
+  const music = await readMusicLinks(req.body, saved.music_links);
+  values.music_links = JSON.stringify(music.links);
+  errors.push(...music.errors);
   if (values.capacity !== null && (!Number.isFinite(values.capacity) || values.capacity < 1 || values.capacity > 100000)) {
     errors.push('Capacity must be a number between 1 and 100,000.');
   }
   if (errors.length) {
     if (req.files?.avatar) errors.push('Your photo was not uploaded. Please choose it again.');
-    const shown = { ...values, email: req.user.email, avatar_key: req.user.avatar_key };
+    const shown = { ...values, email: req.user.email, avatar_key: req.user.avatar_key, music_inputs: musicInputs(req.body) };
     return res.status(400).render('auth/account', { title: 'Your account', values: shown, errors });
   }
   const avatar = await applyPhotoField(req, 'avatar', photoList(req.user.avatar_key), 1);
-  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=?, email_notifications=?, avatar_key=? WHERE id=?', [
+  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=?, email_notifications=?, avatar_key=?, music_links=? WHERE id=?', [
     values.display_name, values.account_type, values.town, values.genres, values.bio, values.website,
-    values.account_type === 'venue' ? values.capacity : null, values.email_notifications, avatar.photos[0] || '', req.user.id,
+    values.account_type === 'venue' ? values.capacity : null, values.email_notifications, avatar.photos[0] || '', values.music_links, req.user.id,
   ]);
   await deleteUploads(avatar.removed);
   if (avatar.errors.length) setFlash(res, 'error', `Profile saved, but your photo was not added: ${avatar.errors.join(' ')}`);

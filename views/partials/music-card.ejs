@@ -1,0 +1,13 @@
+<%# A music/video player. Nothing loads from the provider until someone presses play (public/js/app.js). %>
+<% const title = m.title || `${name} on ${m.label}`; %>
+<div class="music-card music-<%= m.provider %>"<% if (m.embed) { %> data-embed="<%= m.embed %>" data-height="<%= m.height %>" data-ratio="<%= m.ratio %>" data-title="<%= title %>"<% } %>>
+  <% if (m.thumb) { %><img class="music-thumb" src="<%= m.thumb %>" alt="" loading="lazy" referrerpolicy="no-referrer"><% } else { %><span class="music-thumb music-thumb-blank" aria-hidden="true">♪</span><% } %>
+  <div class="music-info">
+    <span class="music-provider"><%= m.label %></span>
+    <strong class="music-title"><%= title %></strong>
+    <span class="music-actions">
+      <% if (m.embed) { %><button type="button" class="btn btn-sm music-play" hidden>▶ Play here</button><% } %>
+      <a class="small" href="<%= m.url %>" target="_blank" rel="noopener noreferrer nofollow">Open on <%= m.label %> ↗</a>
+    </span>
+  </div>
+</div>
