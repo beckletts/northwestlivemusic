@@ -83,7 +83,7 @@ router.get('/new', requireLogin, async (req, res) => {
   const values = {
     town: me.town,
     venue_name: me.account_type === 'venue' ? me.display_name : '',
-    lineup: me.account_type === 'artist' ? me.display_name : '',
+    lineup: ['artist', 'dj'].includes(me.account_type) ? me.display_name : '',
   };
   res.render('gigs/form', { title: 'Post a gig', values, errors: [], TOWNS, action: '/gigs/new' });
 });

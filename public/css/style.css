@@ -155,7 +155,7 @@ input[type=checkbox], input[type=radio] { width: auto; accent-color: var(--accen
 .cf-turnstile { min-height: 65px; }
 .check { display: flex; gap: .6rem; align-items: center; font-size: .95rem; }
 fieldset { border: 0; margin: 0; padding: 0; }
-.type-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.type-picker { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: .6rem; }
 .type-picker legend { margin-bottom: .5rem; }
 .type-option { position: relative; cursor: pointer; }
 .type-option input { position: absolute; opacity: 0; }
@@ -199,6 +199,7 @@ a.tag:hover { border-color: var(--accent); text-decoration: none; }
 .pill-swap { background: var(--accent-2); color: #1d1300; }
 .pill-sold { background: #555b68; color: #fff; }
 .pill-acts-wanted { background: rgba(255, 107, 53, .16); color: var(--accent); }
+.pill-dj-wanted { background: rgba(255, 193, 69, .15); color: var(--accent-2); }
 .pill-gig-wanted { background: rgba(62, 207, 142, .15); color: var(--green); }
 .pill-member-wanted { background: rgba(255, 95, 162, .15); color: var(--pink); }
 .pill-services { background: rgba(90, 169, 255, .15); color: var(--blue); }
@@ -255,7 +256,7 @@ a.tag:hover { border-color: var(--accent); text-decoration: none; }
 .stats span { color: var(--muted); font-size: .9rem; }
 @media (max-width: 860px) { .hero-inner { grid-template-columns: 1fr; padding-block: 3rem; } }
 
-.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1rem; margin-top: -1.5rem; position: relative; }
+.roles { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: -1.5rem; position: relative; }
 .role {
   display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   padding: 1.3rem; color: var(--text); transition: border-color .15s, transform .15s;

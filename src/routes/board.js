@@ -60,7 +60,7 @@ function validate(v) {
 }
 
 function defaultKind(type) {
-  return { venue: 'acts-wanted', promoter: 'acts-wanted', artist: 'gig-wanted' }[type] || 'member-wanted';
+  return { venue: 'acts-wanted', promoter: 'acts-wanted', artist: 'gig-wanted', dj: 'gig-wanted' }[type] || 'member-wanted';
 }
 
 router.get('/new', requireLogin, async (req, res) => {

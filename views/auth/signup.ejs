@@ -8,7 +8,7 @@
     <input type="hidden" name="next" value="<%= next %>">
     <fieldset class="type-picker">
       <legend>I am a…</legend>
-      <% const blurbs = { artist: 'Promote gigs, find shows', venue: 'List nights, book acts', promoter: 'Run events, scout talent', fan: 'Go to gigs, buy & sell gear' }; %>
+      <% const blurbs = { artist: 'Promote gigs, find shows', dj: 'Get booked, share your sets', venue: 'List nights, book acts', promoter: 'Run events, scout talent', fan: 'Go to gigs, buy & sell gear' }; %>
       <% for (const [key, label] of Object.entries(ACCOUNT_TYPES)) { %>
         <label class="type-option">
           <input type="radio" name="account_type" value="<%= key %>" <%= values.account_type === key ? 'checked' : '' %> required>

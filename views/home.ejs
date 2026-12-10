@@ -15,7 +15,7 @@
     </div>
     <ul class="stats" aria-label="Site statistics">
       <li><strong><%= stats.gigs %></strong><span>upcoming gigs</span></li>
-      <li><strong><%= stats.artists %></strong><span>bands &amp; artists</span></li>
+      <li><strong><%= stats.artists %></strong><span>bands, artists &amp; DJs</span></li>
       <li><strong><%= stats.venues %></strong><span>venues</span></li>
       <li><strong><%= stats.listings %></strong><span>gear listings</span></li>
     </ul>
@@ -27,6 +27,11 @@
     <h2>Bands &amp; artists</h2>
     <p>Promote your shows, build a profile and find venues and promoters looking for acts.</p>
     <span class="role-cta">Post your gigs →</span>
+  </a>
+  <a class="role" href="<%= locals.currentUser ? '/board?kind=dj-wanted' : '/signup?type=dj' %>">
+    <h2>DJs</h2>
+    <p>Show off your sets, list your nights and pick up bookings from venues and promoters after a DJ.</p>
+    <span class="role-cta">Find DJ slots →</span>
   </a>
   <a class="role" href="<%= locals.currentUser ? '/board/new?kind=acts-wanted' : '/signup?type=venue' %>">
     <h2>Venues</h2>

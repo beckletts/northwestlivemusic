@@ -9,6 +9,7 @@ const TOWNS = [
 
 const ACCOUNT_TYPES = {
   artist: 'Band / Artist',
+  dj: 'DJ',
   venue: 'Venue',
   promoter: 'Promoter',
   fan: 'Fan / Musician',
@@ -16,6 +17,7 @@ const ACCOUNT_TYPES = {
 
 const BOARD_KINDS = {
   'acts-wanted': 'Acts wanted',
+  'dj-wanted': 'DJ wanted',
   'gig-wanted': 'Looking for gigs',
   'member-wanted': 'Band member wanted',
   services: 'Services offered',

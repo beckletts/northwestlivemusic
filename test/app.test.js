@@ -618,3 +618,23 @@ test('link previews, robots.txt and sitemap', async () => {
   assert.match(map.text, new RegExp(`<loc>http://127\\.0\\.0\\.1:\\d+${gig}</loc>`));
   assert.match(map.text, /<loc>[^<]+\/u\/\d+<\/loc>/);
 });
+
+test('DJs: sign up, directory filter and "DJ wanted" posts', async () => {
+  assert.match((await client().get('/signup')).text, /value="dj"/);
+  const dj = await signup('dj', 'DJ Northern Soul');
+  const profile = await client().get(`/u/${dj.id}`);
+  assert.match(profile.text, /<p class="eyebrow">DJ<\/p>/);
+  const dir = await client().get('/directory?type=dj');
+  assert.match(dir.text, /DJ Northern Soul/);
+  assert.doesNotMatch((await client().get('/directory?type=venue')).text, /DJ Northern Soul/);
+
+  // A DJ's new board post defaults to "Looking for gigs"; a venue can post "DJ wanted".
+  assert.match((await dj.c.get('/board/new')).text, /<option value="gig-wanted" selected/);
+  const venue = await signup('venue', 'Club Venue');
+  const r = await venue.c.post('/board/new', { kind: 'dj-wanted', title: 'Resident DJ for Saturdays', town: 'Preston', body: 'House and disco, 10pm till 3am, paid.' });
+  assert.equal(r.res.status, 302);
+  const list = await client().get('/board?kind=dj-wanted');
+  assert.match(list.text, /Resident DJ for Saturdays/);
+  assert.match(list.text, /pill-dj-wanted/);
+  assert.match((await client().get('/')).text, /DJs/);
+});

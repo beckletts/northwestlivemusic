@@ -6,10 +6,10 @@ A community website for the North West of England's live music scene: bands, ven
 
 | Area | What it does |
 | --- | --- |
-| **Sign up / log in** | Accounts for *Band / Artist*, *Venue*, *Promoter* or *Fan / Musician*. Editable public profile (town, genres, bio, website, venue capacity), change password, delete account. |
+| **Sign up / log in** | Accounts for *Band / Artist*, *DJ*, *Venue*, *Promoter* or *Fan / Musician*. Editable public profile (town, genres, bio, website, venue capacity), change password, delete account. |
 | **Gigs** (`/gigs`) | Post, edit and delete gigs. Search by keyword, town and date range; grouped by month. |
 | **Bands & Venues** (`/directory`) | Searchable directory of artists, venues and promoters, each with a profile page listing their gigs, gear and board posts. |
-| **Connect board** (`/board`) | "Acts wanted", "Looking for gigs", "Band member wanted" and "Services offered" posts. Reply privately, close when filled. |
+| **Connect board** (`/board`) | "Acts wanted", "DJ wanted", "Looking for gigs", "Band member wanted" and "Services offered" posts. Reply privately, close when filled. |
 | **Gear marketplace** (`/market`) | For sale / wanted / swap listings with category, condition, price, location and up to 4 photos. Filter, sort and mark as sold. |
 | **Photos** | Gear photos, gig posters and profile pictures. The browser shrinks photos to 1600px before upload; the server checks each is a real JPEG, PNG or WebP and strips hidden metadata such as GPS location. Stored in Netlify Blobs (locally in `data/uploads`) and served from `/img/…` with year-long caching. |
 | **Link previews & search** | Open Graph and Twitter tags on every page (gig posters, gear photos and profile pictures become the preview image), `MusicEvent` structured data on gigs for Google, `/sitemap.xml` and `/robots.txt`. |

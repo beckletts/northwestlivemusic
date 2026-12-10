@@ -7,7 +7,7 @@
     </div>
   </div>
   <nav class="chips" aria-label="Member types">
-    <% const types = [['', 'Everyone'], ['artist', 'Bands & artists'], ['venue', 'Venues'], ['promoter', 'Promoters']]; %>
+    <% const types = [['', 'Everyone'], ['artist', 'Bands & artists'], ['dj', 'DJs'], ['venue', 'Venues'], ['promoter', 'Promoters']]; %>
     <% for (const [k, l] of types) { %>
       <a class="chip <%= filters.type === k ? 'active' : '' %>" href="/directory?<%= k ? `type=${k}&` : '' %><%= filters.town ? `town=${encodeURIComponent(filters.town)}` : '' %>"><%= l %></a>
     <% } %>

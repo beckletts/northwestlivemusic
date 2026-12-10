@@ -34,7 +34,7 @@ router.get('/', async (req, res) => {
     get(`
       SELECT
         (SELECT COUNT(*) FROM gigs WHERE gig_date >= ?) AS gigs,
-        (SELECT COUNT(*) FROM users WHERE account_type = 'artist') AS artists,
+        (SELECT COUNT(*) FROM users WHERE account_type IN ('artist', 'dj')) AS artists,
         (SELECT COUNT(*) FROM users WHERE account_type = 'venue') AS venues,
         (SELECT COUNT(*) FROM listings WHERE status = 'active') AS listings
     `, [today()]),
