@@ -528,3 +528,22 @@ a.stat-tile:hover { border-color: var(--accent); text-decoration: none; }
 .music-card iframe { display: block; width: 100%; border: 0; background: var(--bg-2); }
 .music-fields { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .5rem; }
 .music-fields legend { font-weight: 700; margin-bottom: .3rem; padding: 0; }
+
+/* Following and the weekly email */
+.follow-btn .follow-off { display: none; }
+.follow-btn.is-following:hover .follow-on, .follow-btn.is-following:focus-visible .follow-on { display: none; }
+.follow-btn.is-following:hover .follow-off, .follow-btn.is-following:focus-visible .follow-off { display: inline; }
+.follow-btn.is-following:hover { color: var(--danger); border-color: rgba(255, 77, 94, .5); }
+.profile-actions > form { display: contents; }
+.follow-list { list-style: none; padding: 0; margin: .5rem 0 1rem; display: grid; gap: .4rem; }
+.follow-list li { display: flex; align-items: center; gap: .75rem; padding: .55rem .7rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); }
+.follow-who { display: grid; flex: 1; min-width: 0; }
+.weekly-prompt {
+  display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin: 0 0 1.5rem;
+  padding: .9rem 1.1rem; border-radius: var(--radius); border: 1px solid rgba(255, 193, 69, .35); background: rgba(255, 193, 69, .07);
+}
+.weekly-prompt > div { display: grid; flex: 1; min-width: 220px; gap: .1rem; }
+.weekly-icon { font-size: 1.6rem; color: var(--accent-2); }
+.email-prefs { border: 0; padding: 0; margin: 0 0 1rem; display: grid; gap: .45rem; }
+.email-prefs legend { font-weight: 700; margin-bottom: .3rem; padding: 0; }
+.digest-preview { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; margin: -.5rem 0 1.5rem; }

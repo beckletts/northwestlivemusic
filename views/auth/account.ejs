@@ -50,10 +50,21 @@
         <input name="music_<%= i %>" type="url" maxlength="600" value="<%= musicIn[i - 1] || '' %>" aria-label="Music link <%= i %>" placeholder="<%= ['https://soundcloud.com/your-name/your-track', 'https://www.mixcloud.com/your-name/your-mix/', 'https://open.spotify.com/artist/…', 'https://www.youtube.com/watch?v=…'][i - 1] %>">
       <% } %>
     </fieldset>
-    <label class="check">
-      <input type="checkbox" name="email_notifications" value="1" <%= values.email_notifications === false ? '' : 'checked' %>>
-      Email me when someone sends me a message
-    </label>
+    <fieldset class="field email-prefs">
+      <legend>Emails</legend>
+      <label class="check">
+        <input type="checkbox" name="email_notifications" value="1" <%= values.email_notifications === false ? '' : 'checked' %>>
+        Email me when someone sends me a message
+      </label>
+      <label class="check">
+        <input type="checkbox" name="follow_alerts" value="1" <%= values.follow_alerts === false ? '' : 'checked' %>>
+        Email me when someone I <a href="/following">follow</a> posts a gig
+      </label>
+      <label class="check">
+        <input type="checkbox" name="weekly_digest" value="1" <%= values.weekly_digest ? 'checked' : '' %>>
+        Send me a weekly email of gigs near me (Thursday mornings)
+      </label>
+    </fieldset>
     <button class="btn" type="submit">Save profile</button>
   </form>
 

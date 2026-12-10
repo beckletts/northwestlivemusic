@@ -705,3 +705,114 @@ test('privacy policy page', async () => {
   assert.doesNotMatch((await client().get('/privacy')).text, /<script>@/);
   delete process.env.CONTACT_EMAIL;
 });
+
+const inDays = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+
+test('follows and new-gig alerts', async () => {
+  const band = await signup('artist', 'Followed Band');
+  const fan = await signup('fan', 'Keen Fan');
+  const quiet = await signup('fan', 'Quiet Fan');
+  // Can't follow yourself; logged-out visitors are sent to log in.
+  await band.c.post(`/u/${band.id}/follow`);
+  assert.match((await band.c.get(`/u/${band.id}`)).text, /0 followers/);
+  assert.equal((await client().post(`/u/${band.id}/follow`)).res.status, 302);
+
+  assert.match((await fan.c.get(`/u/${band.id}`)).text, /\+ Follow/);
+  assert.equal((await fan.c.post(`/u/${band.id}/follow`)).res.status, 302);
+  await fan.c.post(`/u/${band.id}/follow`); // twice is harmless
+  await quiet.c.post(`/u/${band.id}/follow`);
+  await quiet.c.post('/account', { display_name: 'Quiet Fan', account_type: 'fan', town: 'Manchester' }); // all emails off
+  const profile = await fan.c.get(`/u/${band.id}`);
+  assert.match(profile.text, /2 followers/);
+  assert.match(profile.text, /✓ Following/);
+
+  outbox.length = 0;
+  const gig = { title: 'Album launch', venue_name: 'The Ritz', town: 'Manchester', gig_date: inDays(5), start_time: '20:00', price: '£12' };
+  await band.c.post('/gigs/new', gig);
+  assert.deepEqual(outbox.map((m) => m.to), [fan.email], 'only followers with alerts on are emailed');
+  assert.match(outbox[0].subject, /New gig: Album launch/);
+  assert.match(outbox[0].html, /Followed Band just posted a gig/);
+  const unsub = /\/unsubscribe\/([a-f0-9]{32})\?type=alerts/.exec(outbox[0].unsubscribe);
+  assert.ok(unsub, 'alerts carry a one-click unsubscribe link');
+
+  // A run of dates the same day doesn't send a second email.
+  outbox.length = 0;
+  await band.c.post('/gigs/new', { ...gig, title: 'Second night', gig_date: inDays(6) });
+  assert.equal(outbox.length, 0);
+
+  const following = await fan.c.get('/following');
+  assert.match(following.text, /Album launch/);
+  assert.match(following.text, /Second night/);
+  assert.match(following.text, /Followed Band/);
+
+  // Visiting the unsubscribe link only shows a button (link scanners mustn't unsubscribe people)...
+  const page = await client().get(`/unsubscribe/${unsub[1]}?type=alerts`);
+  assert.match(page.text, /Yes, unsubscribe me/);
+  assert.match((await fan.c.get('/account')).text, /name="follow_alerts" value="1" checked/);
+  // ...pressing it does, without needing to be logged in.
+  const done = await client().post(`/unsubscribe/${unsub[1]}?type=alerts`, {}, { csrf: false });
+  assert.match(done.text, /You're unsubscribed/);
+  assert.doesNotMatch((await fan.c.get('/account')).text, /name="follow_alerts" value="1" checked/);
+  assert.equal((await client().post('/unsubscribe/0123456789abcdef0123456789abcdef', {}, { csrf: false })).res.status, 404);
+
+  await fan.c.post(`/u/${band.id}/unfollow`);
+  assert.match((await fan.c.get(`/u/${band.id}`)).text, /1 follower\b/);
+});
+
+test('weekly gigs email', async () => {
+  const { run: dbRun, get: dbGet } = require('../src/db');
+  const { sendDueDigests } = require('../src/digest');
+  const site = 'https://example.test';
+  const reader = await signup('fan', 'Digest Reader');
+  await reader.c.post('/account', { display_name: 'Digest Reader', account_type: 'fan', town: 'Other', town_other: 'Testbury', follow_alerts: '1' });
+  const venue = await signup('venue', 'Testbury Arms');
+  const followedAct = await signup('artist', 'Faraway Band');
+  await reader.c.post(`/u/${followedAct.id}/follow`);
+  await venue.c.post('/gigs/new', { title: 'Testbury folk night', venue_name: 'Testbury Arms', town: 'Other', town_other: 'Testbury', gig_date: inDays(2) });
+  await venue.c.post('/gigs/new', { title: 'Testbury next month', venue_name: 'Testbury Arms', town: 'Other', town_other: 'Testbury', gig_date: inDays(30) });
+  await followedAct.c.post('/gigs/new', { title: 'Faraway tour date', venue_name: 'Somewhere', town: 'Lancaster', gig_date: inDays(12) });
+
+  // Opt-in: nothing for members who haven't asked for it.
+  outbox.length = 0;
+  await sendDueDigests({ site });
+  assert.equal(outbox.filter((m) => m.to === reader.email).length, 0);
+
+  // The prompt on the gigs page turns it on; it starts from next week's email.
+  assert.match((await reader.c.get('/gigs')).text, /Send me the weekly email/);
+  await reader.c.post('/weekly-email', {});
+  assert.doesNotMatch((await reader.c.get('/gigs')).text, /Send me the weekly email/);
+  await sendDueDigests({ site });
+  assert.equal(outbox.filter((m) => m.to === reader.email).length, 0, 'no catch-up email straight after subscribing');
+
+  // Next week comes round.
+  await dbRun("UPDATE users SET digest_week = '' WHERE id = ?", [reader.id]);
+  const result = await sendDueDigests({ site });
+  assert.ok(result.sent >= 1);
+  const mail = outbox.filter((m) => m.to === reader.email);
+  assert.equal(mail.length, 1);
+  assert.match(mail[0].subject, /gigs? this week near Testbury/);
+  assert.match(mail[0].text, /FROM PEOPLE YOU FOLLOW[\s\S]*Faraway tour date/);
+  assert.match(mail[0].text, /THIS WEEK IN TESTBURY[\s\S]*Testbury folk night/);
+  assert.doesNotMatch(mail[0].text, /Testbury next month/);
+  assert.match(mail[0].html, new RegExp(`href="${site}/gigs/\\d+"`));
+  assert.match(mail[0].unsubscribe, /type=digest$/);
+
+  // Only once per week, even if the job runs again.
+  await sendDueDigests({ site });
+  assert.equal(outbox.filter((m) => m.to === reader.email).length, 1);
+
+  // Mail apps' one-click unsubscribe.
+  const token = /\/unsubscribe\/([a-f0-9]{32})/.exec(mail[0].unsubscribe)[1];
+  const oneClick = await client().post(`/unsubscribe/${token}?type=digest`, { 'List-Unsubscribe': 'One-Click' }, { csrf: false });
+  assert.equal(oneClick.res.status, 200);
+  assert.equal((await dbGet('SELECT weekly_digest FROM users WHERE id = ?', [reader.id])).weekly_digest, false);
+
+  // Sign-up checkbox.
+  n += 1;
+  const c = client();
+  await c.post('/signup', {
+    email: `user${n}@example.com`, display_name: 'Keen Signup', account_type: 'fan', town: 'Bolton',
+    password: 'longenough', password_confirm: 'longenough', terms: '1', weekly_digest: '1',
+  });
+  assert.match((await c.get('/account')).text, /name="weekly_digest" value="1" checked/);
+});

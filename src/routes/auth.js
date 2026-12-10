@@ -9,6 +9,7 @@ const { applyPhotoField, deleteUploads, uploadsOf, photoList } = require('../upl
 const { ACCOUNT_TYPES } = require('../constants');
 const { clean, isHttpUrl, readTown } = require('../helpers');
 const { readMusicLinks, savedLinks, MAX_LINKS } = require('../music');
+const { digestWeek } = require('../digest');
 
 const musicInputs = (body) => Array.from({ length: MAX_LINKS }, (_, i) => clean(body[`music_${i + 1}`], 600)).filter(Boolean);
 const {
@@ -33,6 +34,7 @@ router.post('/signup', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
     email: clean(req.body.email, 254).toLowerCase(),
     display_name: clean(req.body.display_name, 80),
     account_type: clean(req.body.account_type, 20),
+    weekly_digest: Boolean(req.body.weekly_digest),
   };
   const town = readTown(req.body);
   values.town = town.town;
@@ -59,8 +61,8 @@ router.post('/signup', rateLimit(10, 15 * 60 * 1000), async (req, res) => {
   let user;
   try {
     user = await get(
-      'INSERT INTO users (email, password_hash, display_name, account_type, town) VALUES (?, ?, ?, ?, ?) RETURNING id',
-      [values.email, hashPassword(password), values.display_name, values.account_type, values.town],
+      'INSERT INTO users (email, password_hash, display_name, account_type, town, weekly_digest, digest_week) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
+      [values.email, hashPassword(password), values.display_name, values.account_type, values.town, Boolean(req.body.weekly_digest), digestWeek()],
     );
   } catch (err) {
     if (err.code !== '23505') throw err; // unique violation: someone signed up with this email in the meantime
@@ -114,6 +116,8 @@ router.post('/account', requireLogin, async (req, res) => {
     website: clean(req.body.website, 300),
     capacity: req.body.capacity ? parseInt(req.body.capacity, 10) : null,
     email_notifications: Boolean(req.body.email_notifications),
+    follow_alerts: Boolean(req.body.follow_alerts),
+    weekly_digest: Boolean(req.body.weekly_digest),
   };
   const errors = [];
   if (values.display_name.length < 2) errors.push('Name must be at least 2 characters.');
@@ -122,7 +126,7 @@ router.post('/account', requireLogin, async (req, res) => {
   values.town = town.town;
   if (town.error) errors.push(town.error);
   if (!isHttpUrl(values.website)) errors.push('Website must start with http:// or https://');
-  const saved = await get('SELECT music_links FROM users WHERE id = ?', [req.user.id]);
+  const saved = await get('SELECT music_links, weekly_digest FROM users WHERE id = ?', [req.user.id]);
   const music = await readMusicLinks(req.body, saved.music_links);
   values.music_links = JSON.stringify(music.links);
   errors.push(...music.errors);
@@ -139,6 +143,9 @@ router.post('/account', requireLogin, async (req, res) => {
     values.display_name, values.account_type, values.town, values.genres, values.bio, values.website,
     values.account_type === 'venue' ? values.capacity : null, values.email_notifications, avatar.photos[0] || '', values.music_links, req.user.id,
   ]);
+  await run('UPDATE users SET follow_alerts = ?, weekly_digest = ? WHERE id = ?', [values.follow_alerts, values.weekly_digest, req.user.id]);
+  // Turning the weekly email on starts from next Thursday's, not a catch-up one straight away.
+  if (values.weekly_digest && !saved.weekly_digest) await run('UPDATE users SET digest_week = ? WHERE id = ?', [digestWeek(), req.user.id]);
   await deleteUploads(avatar.removed);
   if (avatar.errors.length) setFlash(res, 'error', `Profile saved, but your photo was not added: ${avatar.errors.join(' ')}`);
   else setFlash(res, 'success', 'Profile saved.');

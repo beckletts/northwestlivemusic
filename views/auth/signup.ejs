@@ -41,6 +41,10 @@
       </div>
     </div>
     <label class="check">
+      <input type="checkbox" name="weekly_digest" value="1" <%= locals.values && values.weekly_digest ? 'checked' : '' %>>
+      <span>Send me a weekly email of gigs near me (you can turn it off any time)</span>
+    </label>
+    <label class="check">
       <input type="checkbox" name="terms" value="1" required>
       <span>I agree to the <a href="/guidelines" target="_blank">community guidelines</a> and have read the <a href="/privacy" target="_blank">privacy policy</a>. I am 13 or over.</span>
     </label>

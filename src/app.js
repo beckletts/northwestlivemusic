@@ -53,6 +53,7 @@ function createApp() {
   app.use(multipart);
   app.get('/img/:key', serveImage);
   app.use(sessionMiddleware);
+  app.use(require('./routes/follows').unsubscribe);
   app.use(csrfProtection);
   app.use((req, res, next) => {
     res.locals.siteUrl = siteUrl(req); // absolute links for previews and canonical URLs
@@ -64,6 +65,7 @@ function createApp() {
 
   app.use('/', require('./routes/main'));
   app.use('/', require('./routes/auth'));
+  app.use('/', require('./routes/follows').router);
   app.use('/gigs', require('./routes/gigs'));
   app.use('/market', require('./routes/market'));
   app.use('/board', require('./routes/board'));

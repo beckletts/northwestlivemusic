@@ -1,0 +1,18 @@
+<%# Invites members who haven't got the weekly email to turn it on, and visitors to sign up for it. %>
+<% if (!locals.currentUser || !currentUser.weekly_digest) { %>
+  <div class="weekly-prompt">
+    <span class="weekly-icon" aria-hidden="true">✉</span>
+    <div>
+      <strong>Get the week's gigs in your inbox</strong>
+      <span class="muted small">A short email every Thursday morning with what's on near <%= locals.currentUser && currentUser.town ? currentUser.town : 'you' %>, plus new dates from people you follow.</span>
+    </div>
+    <% if (locals.currentUser) { %>
+      <form method="post" action="/weekly-email">
+        <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+        <button class="btn btn-sm" type="submit">Send me the weekly email</button>
+      </form>
+    <% } else { %>
+      <a class="btn btn-sm" href="/signup">Sign up free</a>
+    <% } %>
+  </div>
+<% } %>

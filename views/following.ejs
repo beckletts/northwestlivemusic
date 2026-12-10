@@ -1,0 +1,47 @@
+<%- include('partials/head') %>
+<section class="wrap page-pad">
+  <div class="page-head">
+    <div>
+      <h1>Following</h1>
+      <p class="muted">Upcoming gigs from the bands, DJs, venues and promoters you follow.</p>
+    </div>
+  </div>
+  <%- include('partials/weekly-prompt') %>
+  <% if (!people.length) { %>
+    <div class="empty">
+      <p>You're not following anyone yet. Press <strong>+ Follow</strong> on someone's profile and their new gigs will show up here, and we'll email you when they post one.</p>
+      <p><a class="btn btn-ghost" href="/directory?type=artist">Find bands</a> <a class="btn btn-ghost" href="/directory?type=dj">Find DJs</a> <a class="btn btn-ghost" href="/directory?type=venue">Find venues</a></p>
+    </div>
+  <% } else { %>
+    <div class="two-col">
+      <div>
+        <h2>Upcoming gigs</h2>
+        <% for (const gig of gigs) { %><%- include('partials/gig-card', { gig }) %><% } %>
+        <% if (!gigs.length) { %><p class="muted">No upcoming gigs from people you follow yet.</p><% } %>
+      </div>
+      <div>
+        <h2>People you follow <span class="muted small">(<%= people.length %>)</span></h2>
+        <ul class="follow-list">
+          <% for (const p of people) { %>
+            <li>
+              <%- include('partials/avatar', { id: p.id, name: p.display_name, key: p.avatar_key, size: 'sm' }) %>
+              <div class="follow-who">
+                <a href="/u/<%= p.id %>"><strong><%= p.display_name %></strong></a>
+                <span class="muted small"><%= ACCOUNT_TYPES[p.account_type] %><%= p.town ? ` · ${p.town}` : '' %><%= p.upcoming ? ` · ${p.upcoming} upcoming` : '' %></span>
+              </div>
+              <form method="post" action="/u/<%= p.id %>/unfollow">
+                <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+                <button class="linkish small" type="submit">Unfollow</button>
+              </form>
+            </li>
+          <% } %>
+        </ul>
+        <p class="muted small">
+          <% if (me.follow_alerts) { %>We email you when someone you follow posts a gig.<% } else { %>New-gig emails are off.<% } %>
+          <a href="/account">Change email settings</a>
+        </p>
+      </div>
+    </div>
+  <% } %>
+</section>
+<%- include('partials/foot') %>

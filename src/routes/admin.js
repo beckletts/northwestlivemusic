@@ -8,6 +8,8 @@ const { TARGETS, REASONS, banUser } = require('../moderation');
 const { ukDay } = require('../analytics');
 const { columnChart, barList } = require('../charts');
 const { ACCOUNT_TYPES } = require('../constants');
+const { sendDigestTo, DIGEST_USER } = require('../digest');
+const { siteUrl } = require('../email');
 
 const router = express.Router();
 router.param('id', numericParam);
@@ -145,6 +147,16 @@ function dayList(days) {
 }
 const dayLabel = (d, opts) => new Date(`${d}T12:00:00Z`).toLocaleDateString('en-GB', { timeZone: 'UTC', ...opts });
 
+/** Sends the admin their own weekly email now, to see what members get. */
+router.post('/digest/preview', async (req, res) => {
+  const me = await get(`SELECT ${DIGEST_USER} FROM users WHERE id = ?`, [req.user.id]);
+  const sent = await sendDigestTo(me, siteUrl(req));
+  setFlash(res, sent ? 'success' : 'info', sent
+    ? `Preview of this week's email sent to ${me.email}.`
+    : 'No upcoming gigs in the next week, so there was nothing to send. Members get no email in a week like that.');
+  res.redirect('/admin/stats');
+});
+
 router.get('/stats', async (req, res) => {
   const range = RANGES[req.query.range] ? Number(req.query.range) : 30;
   const days = dayList(range);
@@ -208,6 +220,7 @@ router.get('/stats', async (req, res) => {
     named(/^\/u\/(\d+)$/, 'SELECT id, display_name AS name FROM users WHERE id IN ($IDS)', (id) => `/u/${id}`),
   ]);
 
+  const email = await get('SELECT COUNT(*) FILTER (WHERE weekly_digest AND banned_at IS NULL) AS digest, (SELECT COUNT(*) FROM follows) AS follows FROM users');
   const totalViews = sum('views');
   const typeCounts = Object.fromEntries(byType.map((r) => [r.account_type, Number(r.n)]));
   res.render('admin/stats', {
@@ -223,6 +236,8 @@ router.get('/stats', async (req, res) => {
       members: totals.members,
       openReports: totals.open_reports,
       upcomingGigs: totals.upcoming_gigs,
+      digestSubscribers: Number(email.digest),
+      follows: Number(email.follows),
       activeListings: totals.active_listings,
     },
     visitorsChart: columnChart(series.map((s) => ({

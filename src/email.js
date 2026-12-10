@@ -28,9 +28,13 @@ function provider() {
 
 const isConfigured = () => Boolean(provider() && env('EMAIL_FROM'));
 
-async function sendEmail({ to, subject, text }) {
+/**
+ * html is optional (built from text when missing). unsubscribe, if given, is a URL that
+ * turns this kind of email off; it is sent as a one-click List-Unsubscribe header.
+ */
+async function sendEmail({ to, subject, text, html: givenHtml, unsubscribe }) {
   if (process.env.NODE_ENV === 'test') {
-    outbox.push({ to, subject, text });
+    outbox.push({ to, subject, text, html: givenHtml, unsubscribe });
     return true;
   }
   const from = env('EMAIL_FROM');
@@ -39,7 +43,7 @@ async function sendEmail({ to, subject, text }) {
     else console.warn(`Email not sent (set ${from ? 'RESEND_API_KEY or BREVO_API_KEY' : 'EMAIL_FROM'}): ${subject}`);
     return false;
   }
-  const html = `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#222">${
+  const html = givenHtml || `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#222">${
     text.split('\n').map((line) => escapeHtml(line).replace(/(https?:\/\/\S+)/g, '<a href="$1">$1</a>')).join('<br>')
   }</div>`;
   let url;
@@ -49,10 +53,12 @@ async function sendEmail({ to, subject, text }) {
     url = 'https://api.resend.com/emails';
     headers = { Authorization: `Bearer ${env('RESEND_API_KEY')}` };
     body = { from, to: [to], subject, text, html };
+    if (unsubscribe) body.headers = unsubscribeHeaders(unsubscribe);
   } else {
     url = 'https://api.brevo.com/v3/smtp/email';
     headers = { 'api-key': env('BREVO_API_KEY') };
     body = { sender: parseFrom(from), to: [{ email: to }], subject, textContent: text, htmlContent: html };
+    if (unsubscribe) body.headers = unsubscribeHeaders(unsubscribe);
   }
   try {
     const res = await fetch(url, {
@@ -76,6 +82,9 @@ async function sendEmail({ to, subject, text }) {
   }
 }
 
+// Lets Gmail, Apple Mail etc. show their own "Unsubscribe" button, which POSTs to the URL.
+const unsubscribeHeaders = (url) => ({ 'List-Unsubscribe': `<${url}>`, 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' });
+
 function escapeHtml(s) {
   return s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
@@ -87,4 +96,4 @@ function siteUrl(req) {
   return `${req.protocol}://${req.get('host')}`;
 }
 
-module.exports = { sendEmail, isConfigured, siteUrl, outbox };
+module.exports = { sendEmail, isConfigured, siteUrl, outbox, escapeHtml };

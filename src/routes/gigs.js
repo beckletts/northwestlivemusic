@@ -8,6 +8,8 @@ const { requireLogin, setFlash } = require('../auth');
 
 const { applyPhotoField, deleteUploads, photoList } = require('../uploads');
 const { gigMeta } = require('../meta');
+const { alertFollowers } = require('../digest');
+const { siteUrl } = require('../email');
 
 const router = express.Router();
 const photosNote = 'Your poster was not uploaded. Please choose it again.';
@@ -100,6 +102,11 @@ router.post('/new', requireLogin, async (req, res) => {
     INSERT INTO gigs (user_id, title, lineup, venue_name, town, gig_date, start_time, price, genres, description, ticket_url, poster_key)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
   `, [req.user.id, ...gigValues(values), poster.photos[0] || '']);
+  try {
+    await alertFollowers({ id: gig.id, ...values }, req.user, siteUrl(req));
+  } catch (err) {
+    console.error('New-gig alerts failed:', err.message); // never stop the gig being posted
+  }
   finish(res, gig.id, 'Gig posted!', poster.errors);
 });
 

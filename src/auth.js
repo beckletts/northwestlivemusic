@@ -63,7 +63,7 @@ async function destroySession(req, res) {
 }
 
 const FIND_SESSION = `
-  SELECT u.id, u.email, u.display_name, u.account_type, u.town, u.avatar_key,
+  SELECT u.id, u.email, u.display_name, u.account_type, u.town, u.avatar_key, u.weekly_digest,
     (SELECT COUNT(*) FROM messages m WHERE m.recipient_id = u.id AND m.read_at IS NULL) AS unread
   FROM sessions s JOIN users u ON u.id = s.user_id
   WHERE s.token = ? AND s.expires_at > ? AND u.banned_at IS NULL

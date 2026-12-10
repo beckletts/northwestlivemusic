@@ -19,7 +19,14 @@
     <div class="stat-tile"><span class="stat-num"><%= tiles.upcomingGigs.toLocaleString('en-GB') %></span><span class="stat-label">Upcoming gigs</span></div>
     <div class="stat-tile"><span class="stat-num"><%= tiles.activeListings.toLocaleString('en-GB') %></span><span class="stat-label">Gear listings live</span></div>
     <a class="stat-tile" href="/admin"><span class="stat-num"><%= tiles.openReports.toLocaleString('en-GB') %></span><span class="stat-label">Open reports</span></a>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.digestSubscribers.toLocaleString('en-GB') %></span><span class="stat-label">Get the weekly email</span></div>
+    <div class="stat-tile"><span class="stat-num"><%= tiles.follows.toLocaleString('en-GB') %></span><span class="stat-label">Follows</span></div>
   </div>
+  <form method="post" action="/admin/digest/preview" class="digest-preview">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <span class="muted small">The weekly email goes out every Thursday from 9am.</span>
+    <button class="btn btn-ghost btn-sm" type="submit">Email me this week's preview</button>
+  </form>
 
   <div class="card chart-card">
     <h2>Visitors per day</h2>

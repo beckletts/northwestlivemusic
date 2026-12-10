@@ -10,6 +10,7 @@
         <% if (member.capacity) { %> · Capacity <%= member.capacity %><% } %>
         · Joined <%= new Date(member.created_at).toLocaleDateString('en-GB', { month: 'long', year: 'numeric' }) %>
         · <%= postCount %> forum post<%= postCount === 1 ? '' : 's' %>
+        · <%= followerCount %> follower<%= followerCount === 1 ? '' : 's' %>
       </p>
       <% if (member.genres) { %><p class="tags"><% for (const t of splitTags(member.genres)) { %><span class="tag"><%= t %></span><% } %></p><% } %>
     </div>
@@ -17,7 +18,18 @@
       <% if (locals.currentUser && currentUser.id === member.id) { %>
         <a class="btn btn-ghost" href="/account">Edit profile</a>
       <% } else { %>
-        <a class="btn" href="/messages/<%= member.id %>">Send message</a>
+        <% if (isFollowing) { %>
+          <form method="post" action="/u/<%= member.id %>/unfollow">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn btn-ghost follow-btn is-following" type="submit" title="Unfollow"><span class="follow-on">✓ Following</span><span class="follow-off">Unfollow</span></button>
+          </form>
+        <% } else { %>
+          <form method="post" action="/u/<%= member.id %>/follow">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <button class="btn follow-btn" type="submit">+ Follow</button>
+          </form>
+        <% } %>
+        <a class="btn btn-ghost" href="/messages/<%= member.id %>">Send message</a>
       <% } %>
       <% if (member.website) { %><a class="btn btn-ghost" href="<%= member.website %>" target="_blank" rel="noopener noreferrer nofollow">Website ↗</a><% } %>
       <%- include('partials/report-link', { type: 'user', id: member.id, ownerId: member.id }) %>

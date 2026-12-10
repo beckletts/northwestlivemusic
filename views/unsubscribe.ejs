@@ -1,0 +1,18 @@
+<%- include('partials/head') %>
+<section class="wrap narrow page-pad">
+  <div class="card center">
+    <% if (done) { %>
+      <h1>You're unsubscribed</h1>
+      <p>We won't send you <%= label %> any more.</p>
+      <p class="muted small">Changed your mind? You can turn it back on from your <a href="/account">account page</a>.</p>
+    <% } else { %>
+      <h1>Unsubscribe?</h1>
+      <p>Stop <%= label %>?</p>
+      <form method="post" action="/unsubscribe/<%= token %>?type=<%= kind %>">
+        <button class="btn" type="submit">Yes, unsubscribe me</button>
+      </form>
+      <p class="muted small mt">Or manage all your email settings on your <a href="/account">account page</a>.</p>
+    <% } %>
+  </div>
+</section>
+<%- include('partials/foot') %>

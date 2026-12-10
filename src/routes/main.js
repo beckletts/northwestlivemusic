@@ -77,13 +77,15 @@ router.get('/u/:id', async (req, res) => {
     return res.status(404).render('error', { title: 'Account suspended', message: 'This account has been suspended.' });
   }
   if (!member) return res.status(404).render('error', { title: 'Not found', message: 'That member does not exist.' });
-  const [gigs, listings, board, posts] = await Promise.all([
+  const [gigs, listings, board, posts, followers, following] = await Promise.all([
     all('SELECT * FROM gigs WHERE user_id = ? AND gig_date >= ? ORDER BY gig_date LIMIT 20', [id, today()]),
     all("SELECT * FROM listings WHERE user_id = ? AND status = 'active' ORDER BY created_at DESC LIMIT 12", [id]),
     all('SELECT * FROM board_posts WHERE user_id = ? AND closed = 0 ORDER BY created_at DESC LIMIT 10', [id]),
     get('SELECT COUNT(*) AS n FROM forum_posts WHERE user_id = ?', [id]),
+    get('SELECT COUNT(*) AS n FROM follows f JOIN users u ON u.id = f.follower_id WHERE f.followee_id = ? AND u.banned_at IS NULL', [id]),
+    req.user ? get('SELECT 1 AS yes FROM follows WHERE follower_id = ? AND followee_id = ?', [req.user.id, id]) : null,
   ]);
-  res.render('profile', { title: member.display_name, member, music: savedLinks(member.music_links), gigs, listings, board, postCount: posts.n, meta: profileMeta(member, res.locals.siteUrl) });
+  res.render('profile', { title: member.display_name, member, music: savedLinks(member.music_links), gigs, listings, board, postCount: posts.n, followerCount: followers.n, isFollowing: Boolean(following), meta: profileMeta(member, res.locals.siteUrl) });
 });
 
 router.get('/guidelines', (req, res) => res.render('guidelines', { title: 'Community guidelines' }));
