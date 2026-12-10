@@ -8,6 +8,8 @@ const assert = require('node:assert/strict');
 const { createApp } = require('../src/app');
 const { close } = require('../src/db');
 const { outbox } = require('../src/email');
+const fs = require('node:fs');
+const path = require('node:path');
 
 let server;
 let base;
@@ -50,6 +52,17 @@ function client() {
         method: 'POST', redirect: 'manual', body,
         headers: { cookie: cookie(), 'content-type': 'application/x-www-form-urlencoded' },
       });
+      store(res);
+      return { res, text: await res.text() };
+    },
+    /** Multipart POST. files: { field: [[filename, Buffer], ...] } */
+    async upload(path, data = {}, files = {}, { csrf = true } = {}) {
+      if (!jar.has('nwlm_csrf')) await self.get('/');
+      const form = new FormData();
+      if (csrf) form.append('_csrf', decodeURIComponent(jar.get('nwlm_csrf')));
+      for (const [k, v] of Object.entries(data)) for (const one of [].concat(v)) form.append(k, one);
+      for (const [k, list] of Object.entries(files)) for (const [name, buf] of list) form.append(k, new Blob([buf]), name);
+      const res = await fetch(base + path, { method: 'POST', redirect: 'manual', body: form, headers: { cookie: cookie() } });
       store(res);
       return { res, text: await res.text() };
     },
@@ -475,7 +488,7 @@ test('analytics: counts real visits only, stats are admin-only', async () => {
       assert.match(page.text, /facebook\.com/, 'external referrer recorded without www.');
       assert.doesNotMatch(page.text, /bot-referrer\.example/, 'bots are ignored');
       assert.doesNotMatch(page.text, /junk-referrer\.example/, 'unknown paths are ignored');
-      assert.doesNotMatch(page.text, /127\.0\.0\.1/, 'own site is not a referrer');
+      assert.doesNotMatch(page.text, /<td>127\.0\.0\.1<\/td>/, 'own site is not a referrer');
     }
     // Most-viewed lists name the item.
     const gig = (await admin.c.post('/gigs/new', { title: 'Popular Night', venue_name: 'Band on the Wall', town: 'Manchester', gig_date: futureDate() }))
@@ -485,4 +498,123 @@ test('analytics: counts real visits only, stats are admin-only', async () => {
   } finally {
     delete process.env.ADMIN_EMAILS;
   }
+});
+
+const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name));
+const imgKeys = (html) => [...new Set([...html.matchAll(/\/img\/([a-f0-9]{24}\.(?:jpg|png|webp))/g)].map((m) => m[1]))];
+const listing = (extra = {}) => ({ kind: 'sale', category: 'Guitars', title: 'Fender Telecaster', price: '450', town: 'Wigan', ...extra });
+
+test('gear photos: upload, clean metadata, serve, remove, limit, delete', async () => {
+  const { c } = await signup('fan', 'Photo Seller');
+  const jpg = fixture('gps.jpg');
+  let r = await c.upload('/market/new', listing(), { photos: [['tele.jpg', jpg], ['back.png', fixture('meta.png')]] });
+  assert.equal(r.res.status, 302);
+  const itemPath = r.res.headers.get('location');
+  let page = await c.get(itemPath);
+  let keys = imgKeys(page.text);
+  assert.equal(keys.length, 2, 'both photos shown');
+  assert.match(page.text, /data-gallery/);
+
+  const img = await client().get(`/img/${keys[0]}`);
+  assert.equal(img.res.status, 200);
+  assert.equal(img.res.headers.get('content-type'), 'image/jpeg');
+  assert.match(img.res.headers.get('cache-control'), /immutable/);
+  const bytes = Buffer.from(await (await fetch(`${base}/img/${keys[0]}`)).arrayBuffer());
+  assert.equal(bytes[0], 0xff);
+  assert.ok(!bytes.toString('latin1').includes('TestPhone'), 'camera and GPS data removed');
+  assert.ok(bytes.length < jpg.length);
+
+  // Cover photo appears in the marketplace grid and the link preview.
+  assert.match((await client().get('/market?q=Telecaster')).text, new RegExp(`/img/${keys[0]}`));
+  assert.match(page.text, new RegExp(`<meta property="og:image" content="http://127\\.0\\.0\\.1:\\d+/img/${keys[0]}"`));
+
+  // Remove one, add three more: capped at 4 in total.
+  r = await c.upload(`${itemPath}/edit`, { ...listing(), remove_photos: keys[1] },
+    { photos: [['a.jpg', jpg], ['b.jpg', jpg], ['c.jpg', jpg], ['d.jpg', jpg]] });
+  assert.equal(r.res.status, 302);
+  assert.equal((await client().get(`/img/${keys[1]}`)).res.status, 404, 'removed photo is deleted');
+  page = await c.get(itemPath);
+  const after = imgKeys(page.text);
+  assert.equal(after.length, 4);
+  assert.equal(after[0], keys[0], 'existing cover stays first');
+  assert.match(page.text, /some photos were not added/i);
+
+  // Not an image
+  r = await c.upload('/market/new', listing({ title: 'Mystery box', category: 'Accessories' }), { photos: [['evil.jpg', Buffer.from('<svg onload=alert(1)>')]] });
+  assert.equal(r.res.status, 302);
+  page = await c.get(r.res.headers.get('location'));
+  assert.match(page.text, /isn&#39;t a JPEG, PNG or WebP/);
+  assert.equal(imgKeys(page.text).length, 0);
+
+  // A form error keeps nothing and asks for the photos again.
+  r = await c.upload('/market/new', listing({ title: '' }), { photos: [['x.jpg', jpg]] });
+  assert.equal(r.res.status, 400);
+  assert.match(r.text, /choose them again/);
+
+  // Someone else can't edit; deleting the listing deletes its photos.
+  const other = await signup();
+  assert.equal((await other.c.upload(`${itemPath}/edit`, listing(), { photos: [['x.jpg', jpg]] })).res.status, 403);
+  assert.equal((await c.post(`${itemPath}/delete`)).res.status, 302);
+  for (const k of after) assert.equal((await client().get(`/img/${k}`)).res.status, 404);
+
+  assert.equal((await c.upload('/market/new', listing(), {}, { csrf: false })).res.status, 403, 'CSRF still checked on uploads');
+  assert.equal((await client().get('/img/nothere.jpg')).res.status, 404);
+  assert.equal((await client().get(`/img/${'a'.repeat(24)}.jpg`)).res.status, 404);
+});
+
+test('profile pictures and gig posters', async () => {
+  const { c, id } = await signup('artist', 'Picture Band');
+  let r = await c.upload('/account', { display_name: 'Picture Band', account_type: 'artist', town: 'Bolton' }, { avatar: [['me.webp', fixture('meta.webp')]] });
+  assert.equal(r.res.status, 302);
+  const profile = await client().get(`/u/${id}`);
+  const [avatar] = imgKeys(profile.text);
+  assert.match(avatar, /\.webp$/);
+  assert.match(profile.text, /class="avatar avatar-xl avatar-img"/);
+  assert.match(profile.text, /<meta property="og:type" content="profile">/);
+  assert.match((await c.get('/')).text, new RegExp(`avatar-sm avatar-img" src="/img/${avatar}"`), 'shown in the header');
+
+  // Replacing the picture deletes the old one.
+  await c.upload('/account', { display_name: 'Picture Band', account_type: 'artist', town: 'Bolton' }, { avatar: [['new.jpg', fixture('gps.jpg')]] });
+  assert.equal((await client().get(`/img/${avatar}`)).res.status, 404);
+
+  // Gig poster, link preview and event data for Google.
+  r = await c.upload('/gigs/new', { title: 'Album Launch', lineup: 'Picture Band + Support Act', venue_name: 'The Met', town: 'Bury', gig_date: futureDate(), start_time: '20:00', price: '£10' },
+    { poster: [['poster.jpg', fixture('gps.jpg')]] });
+  assert.equal(r.res.status, 302);
+  const gigPage = await client().get(r.res.headers.get('location'));
+  const [poster] = imgKeys(gigPage.text);
+  assert.ok(poster);
+  assert.match(gigPage.text, /class="gig-poster"/);
+  assert.match(gigPage.text, new RegExp(`og:image" content="http://[^"]+/img/${poster}"`));
+  assert.match(gigPage.text, /og:description" content="[^"]*The Met, Bury · £10/);
+  const ld = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/s.exec(gigPage.text)[1]);
+  assert.equal(ld['@type'], 'MusicEvent');
+  assert.equal(ld.startDate, `${futureDate()}T20:00:00`);
+  assert.deepEqual(ld.performer.map((p) => p.name), ['Picture Band', 'Support Act']);
+
+  // Deleting the account deletes their photos.
+  const keys = imgKeys((await c.get(`/u/${id}`)).text);
+  await c.post('/account/delete', { password: 'longenough' });
+  for (const k of [...keys, poster]) assert.equal((await client().get(`/img/${k}`)).res.status, 404);
+});
+
+test('link previews, robots.txt and sitemap', async () => {
+  const home = await client().get('/');
+  assert.match(home.text, /<meta property="og:image" content="http:\/\/127\.0\.0\.1:\d+\/social\.jpg">/);
+  assert.match(home.text, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(home.text, /<link rel="canonical" href="http:\/\/127\.0\.0\.1:\d+\/">/);
+  assert.equal((await client().get('/login')).res.headers.get('x-robots-tag'), 'noindex');
+  assert.equal((await client().get('/gigs')).res.headers.get('x-robots-tag'), null);
+
+  const robots = await client().get('/robots.txt');
+  assert.match(robots.text, /Disallow: \/admin/);
+  assert.match(robots.text, /Sitemap: http:\/\/127\.0\.0\.1:\d+\/sitemap\.xml/);
+
+  const { c } = await signup('venue', 'Sitemap Venue');
+  const gig = (await c.post('/gigs/new', { title: 'Mapped Gig', venue_name: 'Here', town: 'Kendal', gig_date: futureDate() })).res.headers.get('location');
+  const map = await client().get('/sitemap.xml');
+  assert.equal(map.res.status, 200);
+  assert.match(map.res.headers.get('content-type'), /xml/);
+  assert.match(map.text, new RegExp(`<loc>http://127\\.0\\.0\\.1:\\d+${gig}</loc>`));
+  assert.match(map.text, /<loc>[^<]+\/u\/\d+<\/loc>/);
 });

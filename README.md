@@ -10,7 +10,9 @@ A community website for the North West of England's live music scene: bands, ven
 | **Gigs** (`/gigs`) | Post, edit and delete gigs. Search by keyword, town and date range; grouped by month. |
 | **Bands & Venues** (`/directory`) | Searchable directory of artists, venues and promoters, each with a profile page listing their gigs, gear and board posts. |
 | **Connect board** (`/board`) | "Acts wanted", "Looking for gigs", "Band member wanted" and "Services offered" posts. Reply privately, close when filled. |
-| **Gear marketplace** (`/market`) | For sale / wanted / swap listings with category, condition, price, location and photo link. Filter, sort and mark as sold. |
+| **Gear marketplace** (`/market`) | For sale / wanted / swap listings with category, condition, price, location and up to 4 photos. Filter, sort and mark as sold. |
+| **Photos** | Gear photos, gig posters and profile pictures. The browser shrinks photos to 1600px before upload; the server checks each is a real JPEG, PNG or WebP and strips hidden metadata such as GPS location. Stored in Netlify Blobs (locally in `data/uploads`) and served from `/img/…` with year-long caching. |
+| **Link previews & search** | Open Graph and Twitter tags on every page (gig posters, gear photos and profile pictures become the preview image), `MusicEvent` structured data on gigs for Google, `/sitemap.xml` and `/robots.txt`. |
 | **Forum** (`/forum`) | Categories, threads, replies and pagination. |
 | **Messages** (`/messages`) | Private one-to-one chat with live updates (no page reload) and unread badges. Start a chat from any profile, gig, listing or board post. Members get an email about new messages (one per batch of unread messages), which they can turn off on their account page. |
 | **Password reset** (`/forgot`) | Emails a one-time link that expires after an hour. Using it logs out every other session. |
@@ -93,7 +95,6 @@ test/                node:test integration tests
 
 ## Ideas for next steps
 
-- Photo uploads for gear listings and profiles (they currently take an image URL)
 - Email verification on sign-up
 - Calendar (.ics) export and "going" / "interested" on gigs
 - Real-time chat over WebSockets (the chat currently polls every 4 seconds)

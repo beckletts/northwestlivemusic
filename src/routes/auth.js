@@ -5,6 +5,7 @@ const express = require('express');
 const { get, run } = require('../db');
 const { sendEmail, siteUrl } = require('../email');
 const { checkHuman } = require('../spam');
+const { applyPhotoField, deleteUploads, uploadsOf, photoList } = require('../uploads');
 const { ACCOUNT_TYPES } = require('../constants');
 const { clean, isHttpUrl, readTown } = require('../helpers');
 const {
@@ -121,13 +122,18 @@ router.post('/account', requireLogin, async (req, res) => {
     errors.push('Capacity must be a number between 1 and 100,000.');
   }
   if (errors.length) {
-    return res.status(400).render('auth/account', { title: 'Your account', values: { ...values, email: req.user.email }, errors });
+    if (req.files?.avatar) errors.push('Your photo was not uploaded. Please choose it again.');
+    const shown = { ...values, email: req.user.email, avatar_key: req.user.avatar_key };
+    return res.status(400).render('auth/account', { title: 'Your account', values: shown, errors });
   }
-  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=?, email_notifications=? WHERE id=?', [
+  const avatar = await applyPhotoField(req, 'avatar', photoList(req.user.avatar_key), 1);
+  await run('UPDATE users SET display_name=?, account_type=?, town=?, genres=?, bio=?, website=?, capacity=?, email_notifications=?, avatar_key=? WHERE id=?', [
     values.display_name, values.account_type, values.town, values.genres, values.bio, values.website,
-    values.account_type === 'venue' ? values.capacity : null, values.email_notifications, req.user.id,
+    values.account_type === 'venue' ? values.capacity : null, values.email_notifications, avatar.photos[0] || '', req.user.id,
   ]);
-  setFlash(res, 'success', 'Profile saved.');
+  await deleteUploads(avatar.removed);
+  if (avatar.errors.length) setFlash(res, 'error', `Profile saved, but your photo was not added: ${avatar.errors.join(' ')}`);
+  else setFlash(res, 'success', 'Profile saved.');
   res.redirect(`/u/${req.user.id}`);
 });
 
@@ -232,7 +238,9 @@ router.post('/account/delete', requireLogin, async (req, res) => {
     setFlash(res, 'error', 'Password incorrect, account not deleted.');
     return res.redirect('/account');
   }
+  const photos = await uploadsOf(req.user.id);
   await run('DELETE FROM users WHERE id = ?', [req.user.id]);
+  await deleteUploads(photos);
   res.clearCookie('nwlm_sid', { path: '/' });
   setFlash(res, 'info', 'Your account and everything you posted has been deleted.');
   res.redirect('/');

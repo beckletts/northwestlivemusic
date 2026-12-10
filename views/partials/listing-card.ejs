@@ -1,7 +1,7 @@
 <article class="listing-card <%= item.status === 'sold' ? 'is-sold' : '' %>">
   <a href="/market/<%= item.id %>" class="listing-img">
-    <% if (item.image_url) { %>
-      <img src="<%= item.image_url %>" alt="" loading="lazy" referrerpolicy="no-referrer">
+    <% if (coverOf(item)) { %>
+      <img src="<%= coverOf(item) %>" alt="" loading="lazy" referrerpolicy="no-referrer">
     <% } else { %>
       <span class="listing-ph" aria-hidden="true"><%= (item.category || 'Gear').split(' ')[0] %></span>
     <% } %>

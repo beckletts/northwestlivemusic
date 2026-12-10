@@ -3,13 +3,21 @@
   <p class="crumbs"><a href="/market">Gear</a> / <a href="/market?category=<%= encodeURIComponent(item.category) %>"><%= item.category %></a></p>
   <div class="detail">
     <div class="detail-main">
-      <div class="listing-photo">
-        <% if (item.image_url) { %>
-          <img src="<%= item.image_url %>" alt="<%= item.title %>" referrerpolicy="no-referrer">
+      <% const photos = photoList(item.photos); %>
+      <div class="listing-photo" data-gallery-main>
+        <% if (coverOf(item)) { %>
+          <img src="<%= coverOf(item) %>" alt="<%= item.title %>" referrerpolicy="no-referrer">
         <% } else { %>
           <span class="listing-ph" aria-hidden="true"><%= item.category %></span>
         <% } %>
       </div>
+      <% if (photos.length > 1) { %>
+        <ul class="gallery-thumbs" data-gallery>
+          <% photos.forEach((key, i) => { %>
+            <li><a href="<%= imageUrl(key) %>" target="_blank" rel="noopener" <%- i === 0 ? 'aria-current="true"' : '' %>><img src="<%= imageUrl(key) %>" alt="Photo <%= i + 1 %> of <%= photos.length %>" loading="lazy"></a></li>
+          <% }) %>
+        </ul>
+      <% } %>
       <h1><%= item.title %></h1>
       <p>
         <span class="pill pill-<%= item.kind %>"><%= LISTING_KINDS[item.kind] %></span>

@@ -2,7 +2,7 @@
 <section class="wrap narrow page-pad">
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
-  <form method="post" action="<%= action %>" class="form card">
+  <form method="post" action="<%= action %>" class="form card" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <fieldset class="seg">
       <legend>I want to…</legend>
@@ -46,10 +46,11 @@
       <label for="description">Description</label>
       <textarea id="description" name="description" rows="7" maxlength="5000" placeholder="Age, mods, faults, what's included, collection or delivery…"><%= values.description || '' %></textarea>
     </div>
-    <div class="field">
-      <label for="image_url">Photo link</label>
-      <input id="image_url" name="image_url" type="url" value="<%= values.image_url || '' %>" placeholder="https://… (link to a photo hosted elsewhere)">
-    </div>
+    <%- include('../partials/photo-field', { field: 'photos', label: 'Photos', existing: photoList(values.photos), max: 4, hint: 'the first is the cover' }) %>
+    <% if (values.image_url && !photoList(values.photos).length) { %>
+      <p class="small muted">This listing uses a photo link: <a href="<%= values.image_url %>" target="_blank" rel="noopener noreferrer nofollow">view</a>.
+        Uploading photos replaces it. <label class="check inline"><input type="checkbox" name="remove_image_url" value="1"> Remove the link</label></p>
+    <% } %>
     <p class="muted small">Stay safe: meet in public, test gear before paying, and never pay by bank transfer to someone you have not met.</p>
     <button class="btn btn-lg" type="submit">Save listing</button>
   </form>

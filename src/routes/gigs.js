@@ -6,7 +6,17 @@ const { TOWNS } = require('../constants');
 const { clean, isHttpUrl, isDate, today, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
+const { applyPhotoField, deleteUploads, photoList } = require('../uploads');
+const { gigMeta } = require('../meta');
+
 const router = express.Router();
+const photosNote = 'Your poster was not uploaded. Please choose it again.';
+
+function finish(res, id, message, photoErrors) {
+  if (photoErrors.length) setFlash(res, 'error', `${message} But the poster was not added: ${photoErrors.join(' ')}`);
+  else setFlash(res, 'success', message);
+  res.redirect(`/gigs/${id}`);
+}
 router.param('id', numericParam);
 
 router.get('/', async (req, res) => {
@@ -81,13 +91,16 @@ router.get('/new', requireLogin, async (req, res) => {
 router.post('/new', requireLogin, async (req, res) => {
   const values = gigForm(req.body);
   const errors = validateGig(values);
-  if (errors.length) return res.status(400).render('gigs/form', { title: 'Post a gig', values, errors, TOWNS, action: '/gigs/new' });
+  if (errors.length) {
+    if (req.files?.poster) errors.push(photosNote);
+    return res.status(400).render('gigs/form', { title: 'Post a gig', values, errors, TOWNS, action: '/gigs/new' });
+  }
+  const poster = await applyPhotoField(req, 'poster', [], 1);
   const gig = await get(`
-    INSERT INTO gigs (user_id, title, lineup, venue_name, town, gig_date, start_time, price, genres, description, ticket_url)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-  `, [req.user.id, ...gigValues(values)]);
-  setFlash(res, 'success', 'Gig posted!');
-  res.redirect(`/gigs/${gig.id}`);
+    INSERT INTO gigs (user_id, title, lineup, venue_name, town, gig_date, start_time, price, genres, description, ticket_url, poster_key)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
+  `, [req.user.id, ...gigValues(values), poster.photos[0] || '']);
+  finish(res, gig.id, 'Gig posted!', poster.errors);
 });
 
 async function loadOwnGig(req, res) {
@@ -107,7 +120,7 @@ router.get('/:id', async (req, res) => {
     'SELECT id, title, venue_name, town, gig_date FROM gigs WHERE town = ? AND id != ? AND gig_date >= ? ORDER BY gig_date LIMIT 4',
     [gig.town, gig.id, today()],
   );
-  res.render('gigs/show', { title: gig.title, gig, more });
+  res.render('gigs/show', { title: gig.title, gig, more, meta: gigMeta(gig, res.locals.siteUrl) });
 });
 
 router.get('/:id/edit', requireLogin, async (req, res) => {
@@ -119,21 +132,26 @@ router.get('/:id/edit', requireLogin, async (req, res) => {
 router.post('/:id/edit', requireLogin, async (req, res) => {
   const gig = await loadOwnGig(req, res);
   if (!gig) return;
-  const values = gigForm(req.body);
+  const values = { ...gigForm(req.body), poster_key: gig.poster_key };
   const errors = validateGig(values);
-  if (errors.length) return res.status(400).render('gigs/form', { title: 'Edit gig', values, errors, TOWNS, action: `/gigs/${gig.id}/edit` });
+  if (errors.length) {
+    if (req.files?.poster) errors.push(photosNote);
+    return res.status(400).render('gigs/form', { title: 'Edit gig', values, errors, TOWNS, action: `/gigs/${gig.id}/edit` });
+  }
+  const poster = await applyPhotoField(req, 'poster', photoList(gig.poster_key), 1);
   await run(`
-    UPDATE gigs SET title=?, lineup=?, venue_name=?, town=?, gig_date=?, start_time=?, price=?, genres=?, description=?, ticket_url=?
+    UPDATE gigs SET title=?, lineup=?, venue_name=?, town=?, gig_date=?, start_time=?, price=?, genres=?, description=?, ticket_url=?, poster_key=?
     WHERE id=?
-  `, [...gigValues(values), gig.id]);
-  setFlash(res, 'success', 'Gig updated.');
-  res.redirect(`/gigs/${gig.id}`);
+  `, [...gigValues(values), poster.photos[0] || '', gig.id]);
+  await deleteUploads(poster.removed);
+  finish(res, gig.id, 'Gig updated.', poster.errors);
 });
 
 router.post('/:id/delete', requireLogin, async (req, res) => {
   const gig = await loadOwnGig(req, res);
   if (!gig) return;
   await run('DELETE FROM gigs WHERE id = ?', [gig.id]);
+  await deleteUploads(gig.poster_key);
   setFlash(res, 'info', 'Gig deleted.');
   res.redirect('/gigs');
 });

@@ -10,7 +10,7 @@
     <% posts.forEach((p, i) => { %>
       <article class="post" id="post-<%= p.id %>" <%- i === posts.length - 1 ? 'data-latest' : '' %>>
         <aside class="post-author">
-          <span class="avatar" style="--h: <%= avatarHue(p.user_id) %>"><%= initials(p.author) %></span>
+          <%- include('../partials/avatar', { id: p.user_id, name: p.author, key: p.author_avatar }) %>
           <div>
             <a href="/u/<%= p.user_id %>"><strong><%= p.author %></strong></a>
             <p class="muted small"><%= ACCOUNT_TYPES[p.author_type] %><%= p.author_town ? ` · ${p.author_town}` : '' %><br><%= p.author_posts %> post<%= p.author_posts === 1 ? '' : 's' %></p>

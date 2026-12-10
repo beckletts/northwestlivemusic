@@ -15,6 +15,9 @@
           <% if (gig.lineup) { %><p class="lead"><%= gig.lineup %></p><% } %>
         </div>
       </div>
+      <% if (imageUrl(gig.poster_key)) { %>
+        <figure class="gig-poster"><a href="<%= imageUrl(gig.poster_key) %>" target="_blank" rel="noopener"><img src="<%= imageUrl(gig.poster_key) %>" alt="Poster for <%= gig.title %>"></a></figure>
+      <% } %>
       <% if (gig.genres) { %>
         <p class="tags"><% for (const t of splitTags(gig.genres)) { %><a class="tag" href="/gigs?q=<%= encodeURIComponent(t) %>"><%= t %></a><% } %></p>
       <% } %>

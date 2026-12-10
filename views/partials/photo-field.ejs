@@ -1,0 +1,33 @@
+<%#
+  Photo picker. Params:
+    field     file input name (e.g. 'photos')
+    label     visible label
+    existing  array of upload keys already saved
+    max       how many photos in total
+    hint      optional help text
+  Saved photos get a "Remove" tickbox named remove_<field>.
+  With JavaScript, chosen photos are previewed and shrunk in the browser before upload
+  (see public/js/app.js), which also strips their location data.
+%>
+<% const keep = locals.existing || []; const many = max > 1; %>
+<div class="field photo-field" data-photo-field data-max="<%= max %>" data-existing="<%= keep.length %>">
+  <span class="label-like"><%= label %></span>
+  <% if (keep.length) { %>
+    <ul class="photo-grid" aria-label="Current photo<%= many ? 's' : '' %>">
+      <% keep.forEach((key, i) => { %>
+        <li class="photo-tile">
+          <img src="<%= imageUrl(key) %>" alt="<%= many ? `Photo ${i + 1}` : 'Current photo' %>">
+          <label class="photo-remove"><input type="checkbox" name="remove_<%= field %>" value="<%= key %>"> Remove</label>
+        </li>
+      <% }) %>
+    </ul>
+  <% } %>
+  <label class="photo-drop" for="<%= field %>-input">
+    <input id="<%= field %>-input" name="<%= field %>" type="file" accept="image/jpeg,image/png,image/webp" <%= many ? 'multiple' : '' %>>
+    <span class="photo-drop-text">
+      <strong><%= keep.length ? (many ? 'Add more photos' : 'Choose a new photo') : (many ? 'Choose photos' : 'Choose a photo') %></strong>
+      <small class="muted">JPEG, PNG or WebP<%= many ? ` · up to ${max}` : '' %><%= locals.hint ? ` · ${hint}` : '' %></small>
+    </span>
+  </label>
+  <ul class="photo-grid photo-preview" aria-live="polite"></ul>
+</div>

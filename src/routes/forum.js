@@ -5,6 +5,8 @@ const { all, get, run, tx } = require('../db');
 const { clean, numericParam } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
+const { threadMeta } = require('../meta');
+
 const router = express.Router();
 router.param('id', numericParam);
 
@@ -83,12 +85,13 @@ router.get('/t/:id', async (req, res) => {
   const pages = Math.max(1, Math.ceil(thread.total / PAGE_SIZE));
   const page = Math.min(pages, Math.max(1, parseInt(req.query.page, 10) || 1));
   const posts = await all(`
-    SELECT p.*, u.display_name AS author, u.account_type AS author_type, u.town AS author_town,
+    SELECT p.*, u.display_name AS author, u.account_type AS author_type, u.town AS author_town, u.avatar_key AS author_avatar,
       (SELECT COUNT(*) FROM forum_posts x WHERE x.user_id = u.id) AS author_posts
     FROM forum_posts p JOIN users u ON u.id = p.user_id
     WHERE p.thread_id = ? ORDER BY p.id LIMIT ? OFFSET ?
   `, [thread.id, PAGE_SIZE, (page - 1) * PAGE_SIZE]);
-  res.render('forum/thread', { title: thread.title, thread, posts, page, pages });
+  const first = page === 1 ? posts[0] : await get('SELECT body FROM forum_posts WHERE thread_id = ? ORDER BY id LIMIT 1', [thread.id]);
+  res.render('forum/thread', { title: thread.title, thread, posts, page, pages, meta: threadMeta(thread, first) });
 });
 
 router.post('/t/:id/reply', requireLogin, async (req, res) => {

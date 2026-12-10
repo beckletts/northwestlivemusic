@@ -1,7 +1,7 @@
 <%- include('partials/head') %>
 <section class="profile-hero">
   <div class="wrap profile-inner">
-    <span class="avatar avatar-xl" style="--h: <%= avatarHue(member.id) %>"><%= initials(member.display_name) %></span>
+    <%- include('partials/avatar', { id: member.id, name: member.display_name, key: member.avatar_key, size: 'xl' }) %>
     <div class="profile-id">
       <p class="eyebrow"><%= ACCOUNT_TYPES[member.account_type] %></p>
       <h1><%= member.display_name %></h1>

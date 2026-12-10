@@ -5,6 +5,8 @@ const { all, get } = require('../db');
 const { TOWNS, ACCOUNT_TYPES } = require('../constants');
 const { clean, today, likeTerm, numericParam, townWhere } = require('../helpers');
 
+const { profileMeta } = require('../meta');
+
 const router = express.Router();
 router.param('id', numericParam);
 
@@ -15,7 +17,7 @@ router.get('/', async (req, res) => {
       FROM gigs WHERE gig_date >= ? ORDER BY gig_date, start_time LIMIT 6
     `, [today()]),
     all(`
-      SELECT id, title, price_pence, kind, town, category, image_url, status FROM listings
+      SELECT id, title, price_pence, kind, town, category, image_url, photos, status FROM listings
       WHERE status = 'active' ORDER BY created_at DESC, id DESC LIMIT 4
     `),
     all(`
@@ -56,7 +58,7 @@ router.get('/directory', async (req, res) => {
     params.push(t, t, t);
   }
   const members = await all(`
-    SELECT id, display_name, account_type, town, genres, bio, capacity,
+    SELECT id, display_name, account_type, town, genres, bio, capacity, avatar_key,
       (SELECT COUNT(*) FROM gigs g WHERE g.user_id = users.id AND g.gig_date >= ?) AS upcoming
     FROM users WHERE ${where.join(' AND ')}
     ORDER BY lower(display_name) LIMIT 300
@@ -67,7 +69,7 @@ router.get('/directory', async (req, res) => {
 router.get('/u/:id', async (req, res) => {
   const id = Number(req.params.id);
   const member = await get(
-    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at, banned_at FROM users WHERE id = ?',
+    'SELECT id, display_name, account_type, town, genres, bio, website, capacity, created_at, banned_at, avatar_key FROM users WHERE id = ?',
     [id],
   );
   if (member && member.banned_at && !req.user?.is_admin) {
@@ -80,7 +82,7 @@ router.get('/u/:id', async (req, res) => {
     all('SELECT * FROM board_posts WHERE user_id = ? AND closed = 0 ORDER BY created_at DESC LIMIT 10', [id]),
     get('SELECT COUNT(*) AS n FROM forum_posts WHERE user_id = ?', [id]),
   ]);
-  res.render('profile', { title: member.display_name, member, gigs, listings, board, postCount: posts.n });
+  res.render('profile', { title: member.display_name, member, gigs, listings, board, postCount: posts.n, meta: profileMeta(member, res.locals.siteUrl) });
 });
 
 router.get('/guidelines', (req, res) => res.render('guidelines', { title: 'Community guidelines' }));

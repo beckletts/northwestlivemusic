@@ -1,0 +1,3 @@
+<%# Profile picture, or coloured initials. Params: id, name, key (avatar upload key), size ('sm' | 'lg' | 'xl'). %>
+<% const avatarClass = `avatar${locals.size ? ` avatar-${size}` : ''}`; %>
+<% if (imageUrl(locals.key)) { %><img class="<%= avatarClass %> avatar-img" src="<%= imageUrl(key) %>" alt="" loading="lazy"><% } else { %><span class="<%= avatarClass %>" style="--h: <%= avatarHue(id) %>"><%= initials(name) %></span><% } %>

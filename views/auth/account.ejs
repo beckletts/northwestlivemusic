@@ -3,7 +3,7 @@
   <h1>Your account</h1>
   <p class="lead">This is what people see on your <a href="/u/<%= currentUser.id %>">public profile</a>. Your email is never shown.</p>
   <%- include('../partials/errors') %>
-  <form method="post" action="/account" class="form card">
+  <form method="post" action="/account" class="form card" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="field-row">
       <div class="field">
@@ -29,6 +29,7 @@
         <input id="capacity" name="capacity" type="number" min="1" max="100000" value="<%= values.capacity ?? '' %>">
       </div>
     </div>
+    <%- include('../partials/photo-field', { field: 'avatar', label: 'Profile picture', existing: photoList(values.avatar_key), max: 1, hint: 'a logo, band photo or venue shot' }) %>
     <div class="field">
       <label for="genres">Genres <span class="muted small">(comma separated)</span></label>
       <input id="genres" name="genres" value="<%= values.genres %>" maxlength="200" placeholder="indie, punk, folk">

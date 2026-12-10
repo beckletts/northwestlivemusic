@@ -27,7 +27,7 @@
   <div class="member-grid">
     <% for (const m of members) { %>
       <a class="member-card" href="/u/<%= m.id %>">
-        <span class="avatar avatar-lg" style="--h: <%= avatarHue(m.id) %>"><%= initials(m.display_name) %></span>
+        <%- include('partials/avatar', { id: m.id, name: m.display_name, key: m.avatar_key, size: 'lg' }) %>
         <h3><%= m.display_name %></h3>
         <p class="muted small"><%= ACCOUNT_TYPES[m.account_type] %><%= m.town ? ` · ${m.town}` : '' %><%= m.capacity ? ` · cap. ${m.capacity}` : '' %></p>
         <% if (m.genres) { %><p class="tags center"><% for (const t of splitTags(m.genres).slice(0, 3)) { %><span class="tag"><%= t %></span><% } %></p><% } %>

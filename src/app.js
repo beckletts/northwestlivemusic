@@ -7,6 +7,9 @@ const ejs = require('ejs');
 const { sessionMiddleware, csrfProtection } = require('./auth');
 const { viewHelpers } = require('./helpers');
 const { turnstileSiteKey, HONEYPOT } = require('./spam');
+const { multipart, serveImage, photoList, imageUrl, coverOf } = require('./uploads');
+const { siteUrl } = require('./email');
+const { router: seo, PRIVATE } = require('./routes/seo');
 
 /**
  * Templates are read from disk at runtime. Inside a Netlify Function the code is
@@ -31,14 +34,14 @@ function createApp() {
   app.set('views', findDir('views'));
   app.set('trust proxy', process.env.TRUST_PROXY === '1' ? true : 'loopback');
   app.disable('x-powered-by');
-  Object.assign(app.locals, viewHelpers, { turnstileSiteKey, HONEYPOT });
+  Object.assign(app.locals, viewHelpers, { turnstileSiteKey, HONEYPOT, photoList, imageUrl, coverOf });
 
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',
       'X-Frame-Options': 'DENY',
       'Referrer-Policy': 'same-origin',
-      'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'",
+      'Content-Security-Policy': "default-src 'self'; img-src 'self' https: data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self'; form-action 'self'; frame-ancestors 'none'",
     });
     next();
   });
@@ -47,9 +50,17 @@ function createApp() {
   app.use(express.static(findDir('public'), { maxAge: '1h' }));
   app.use(express.urlencoded({ extended: false, limit: '100kb' }));
   app.use(express.json({ limit: '20kb' }));
+  app.use(multipart);
+  app.get('/img/:key', serveImage);
   app.use(sessionMiddleware);
   app.use(csrfProtection);
+  app.use((req, res, next) => {
+    res.locals.siteUrl = siteUrl(req); // absolute links for previews and canonical URLs
+    if (PRIVATE.test(req.path)) res.set('X-Robots-Tag', 'noindex');
+    next();
+  });
   app.use(require('./analytics').trackPageView);
+  app.use('/', seo);
 
   app.use('/', require('./routes/main'));
   app.use('/', require('./routes/auth'));

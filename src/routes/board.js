@@ -6,6 +6,8 @@ const { TOWNS, BOARD_KINDS } = require('../constants');
 const { clean, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
 
+const { boardMeta } = require('../meta');
+
 const router = express.Router();
 router.param('id', numericParam);
 
@@ -88,11 +90,11 @@ async function loadOwn(req, res) {
 
 router.get('/:id', async (req, res) => {
   const post = await get(`
-    SELECT b.*, u.display_name AS author, u.account_type AS author_type, u.town AS author_town, u.genres AS author_genres
+    SELECT b.*, u.display_name AS author, u.account_type AS author_type, u.town AS author_town, u.genres AS author_genres, u.avatar_key AS author_avatar
     FROM board_posts b JOIN users u ON u.id = b.user_id WHERE b.id = ?
   `, [Number(req.params.id)]);
   if (!post) return res.status(404).render('error', { title: 'Not found', message: 'That post does not exist.' });
-  res.render('board/show', { title: post.title, post });
+  res.render('board/show', { title: post.title, post, meta: boardMeta(post) });
 });
 
 router.get('/:id/edit', requireLogin, async (req, res) => {

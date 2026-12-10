@@ -14,7 +14,7 @@
     </div>
     <aside class="detail-side card">
       <div class="member-mini">
-        <span class="avatar" style="--h: <%= avatarHue(post.user_id) %>"><%= initials(post.author) %></span>
+        <%- include('../partials/avatar', { id: post.user_id, name: post.author, key: post.author_avatar }) %>
         <div>
           <a href="/u/<%= post.user_id %>"><strong><%= post.author %></strong></a>
           <p class="muted small"><%= ACCOUNT_TYPES[post.author_type] %><%= post.author_town ? ` · ${post.author_town}` : '' %></p>

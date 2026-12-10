@@ -5,6 +5,11 @@ const { all, get, run } = require('../db');
 const { TOWNS, LISTING_KINDS, LISTING_CATEGORIES, CONDITIONS } = require('../constants');
 const { clean, isHttpUrl, parsePrice, likeTerm, numericParam, readTown, townWhere } = require('../helpers');
 const { requireLogin, setFlash } = require('../auth');
+const { applyPhotoField, deleteUploads, photoList } = require('../uploads');
+
+const { listingMeta } = require('../meta');
+
+const MAX_PHOTOS = 4;
 
 const router = express.Router();
 router.param('id', numericParam);
@@ -55,7 +60,6 @@ function listingForm(body) {
     condition: clean(body.condition, 20),
     ...townFields(body),
     description: clean(body.description, 5000),
-    image_url: clean(body.image_url, 500),
   };
 }
 
@@ -75,11 +79,18 @@ function validateListing(v) {
   if (Number.isNaN(pence)) errors.push('Price should be a number, e.g. 250 or 249.99');
   else if (pence !== null && pence > 100000000) errors.push('Price must be under £1,000,000.');
   if (v.kind === 'sale' && pence === null) errors.push('Add a price for items for sale (0 for free).');
-  if (!isHttpUrl(v.image_url)) errors.push('Photo link must start with http:// or https://');
   return { errors, pence };
 }
 
-const listingValues = (v, pence) => [v.kind, v.category, v.title, pence, v.condition, v.town, v.description, v.image_url];
+const listingValues = (v, pence) => [v.kind, v.category, v.title, pence, v.condition, v.town, v.description];
+
+/** Flash any photos that could not be saved, then go to the listing. */
+function finish(res, id, message, photoErrors) {
+  if (photoErrors.length) setFlash(res, 'error', `${message} But some photos were not added: ${photoErrors.join(' ')}`);
+  else setFlash(res, 'success', message);
+  res.redirect(`/market/${id}`);
+}
+const photosNote = 'Your photos were not uploaded. Please choose them again.';
 
 router.get('/new', requireLogin, async (req, res) => {
   const me = await get('SELECT town FROM users WHERE id = ?', [req.user.id]);
@@ -89,13 +100,16 @@ router.get('/new', requireLogin, async (req, res) => {
 router.post('/new', requireLogin, async (req, res) => {
   const values = listingForm(req.body);
   const { errors, pence } = validateListing(values);
-  if (errors.length) return res.status(400).render('market/form', { title: 'List an item', values, errors, action: '/market/new', ...options });
+  if (errors.length) {
+    if (req.files?.photos) errors.push(photosNote);
+    return res.status(400).render('market/form', { title: 'List an item', values, errors, action: '/market/new', ...options });
+  }
+  const photo = await applyPhotoField(req, 'photos', [], MAX_PHOTOS);
   const item = await get(`
-    INSERT INTO listings (user_id, kind, category, title, price_pence, condition, town, description, image_url)
+    INSERT INTO listings (user_id, kind, category, title, price_pence, condition, town, description, photos)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id
-  `, [req.user.id, ...listingValues(values, pence)]);
-  setFlash(res, 'success', 'Your listing is live.');
-  res.redirect(`/market/${item.id}`);
+  `, [req.user.id, ...listingValues(values, pence), photo.photos.join(',')]);
+  finish(res, item.id, 'Your listing is live.', photo.errors);
 });
 
 async function loadOwn(req, res) {
@@ -112,10 +126,10 @@ router.get('/:id', async (req, res) => {
   `, [Number(req.params.id)]);
   if (!item) return res.status(404).render('error', { title: 'Not found', message: 'That listing does not exist.' });
   const related = await all(`
-    SELECT id, title, price_pence, kind, town, image_url, category FROM listings
+    SELECT id, title, price_pence, kind, town, image_url, photos, category FROM listings
     WHERE category = ? AND id != ? AND status = 'active' ORDER BY created_at DESC LIMIT 4
   `, [item.category, item.id]);
-  res.render('market/show', { title: item.title, item, related });
+  res.render('market/show', { title: item.title, item, related, meta: listingMeta(item, res.locals.siteUrl) });
 });
 
 router.get('/:id/edit', requireLogin, async (req, res) => {
@@ -128,15 +142,21 @@ router.get('/:id/edit', requireLogin, async (req, res) => {
 router.post('/:id/edit', requireLogin, async (req, res) => {
   const item = await loadOwn(req, res);
   if (!item) return;
-  const values = listingForm(req.body);
+  const values = { ...listingForm(req.body), photos: item.photos, image_url: item.image_url };
   const { errors, pence } = validateListing(values);
-  if (errors.length) return res.status(400).render('market/form', { title: 'Edit listing', values, errors, action: `/market/${item.id}/edit`, ...options });
+  if (errors.length) {
+    if (req.files?.photos) errors.push(photosNote);
+    return res.status(400).render('market/form', { title: 'Edit listing', values, errors, action: `/market/${item.id}/edit`, ...options });
+  }
+  const photo = await applyPhotoField(req, 'photos', photoList(item.photos), MAX_PHOTOS);
+  // Uploading photos replaces an old-style photo link.
+  const imageUrl = photo.photos.length || req.body.remove_image_url ? '' : item.image_url;
   await run(
-    'UPDATE listings SET kind=?, category=?, title=?, price_pence=?, condition=?, town=?, description=?, image_url=? WHERE id=?',
-    [...listingValues(values, pence), item.id],
+    'UPDATE listings SET kind=?, category=?, title=?, price_pence=?, condition=?, town=?, description=?, photos=?, image_url=? WHERE id=?',
+    [...listingValues(values, pence), photo.photos.join(','), imageUrl, item.id],
   );
-  setFlash(res, 'success', 'Listing updated.');
-  res.redirect(`/market/${item.id}`);
+  await deleteUploads(photo.removed);
+  finish(res, item.id, 'Listing updated.', photo.errors);
 });
 
 router.post('/:id/status', requireLogin, async (req, res) => {
@@ -152,6 +172,7 @@ router.post('/:id/delete', requireLogin, async (req, res) => {
   const item = await loadOwn(req, res);
   if (!item) return;
   await run('DELETE FROM listings WHERE id = ?', [item.id]);
+  await deleteUploads(item.photos);
   setFlash(res, 'info', 'Listing deleted.');
   res.redirect('/market');
 });

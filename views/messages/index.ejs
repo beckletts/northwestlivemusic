@@ -6,7 +6,7 @@
     <% for (const c of conversations) { %>
       <li>
         <a class="convo <%= c.unread ? 'unread' : '' %>" href="/messages/<%= c.other_id %>">
-          <span class="avatar" style="--h: <%= avatarHue(c.other_id) %>"><%= initials(c.display_name) %></span>
+          <%- include('../partials/avatar', { id: c.other_id, name: c.display_name, key: c.avatar_key }) %>
           <span class="convo-main">
             <span class="convo-top">
               <strong><%= c.display_name %></strong>

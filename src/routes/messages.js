@@ -18,7 +18,7 @@ router.get('/', async (req, res) => {
       FROM messages WHERE sender_id = ? OR recipient_id = ?
       GROUP BY 1
     )
-    SELECT u.id AS other_id, u.display_name, u.account_type, m.body, m.created_at, m.sender_id,
+    SELECT u.id AS other_id, u.display_name, u.account_type, u.avatar_key, m.body, m.created_at, m.sender_id,
       (SELECT COUNT(*) FROM messages x WHERE x.sender_id = u.id AND x.recipient_id = ? AND x.read_at IS NULL) AS unread
     FROM pairs p JOIN messages m ON m.id = p.last_id JOIN users u ON u.id = p.other_id
     ORDER BY m.id DESC
@@ -27,7 +27,7 @@ router.get('/', async (req, res) => {
 });
 
 async function loadOther(req, res) {
-  const other = await get('SELECT id, display_name, account_type, town FROM users WHERE id = ?', [Number(req.params.id)]);
+  const other = await get('SELECT id, display_name, account_type, town, avatar_key FROM users WHERE id = ?', [Number(req.params.id)]);
   if (!other) { res.status(404).render('error', { title: 'Not found', message: 'That member does not exist.' }); return null; }
   if (other.id === req.user.id) { res.redirect('/messages'); return null; }
   return other;

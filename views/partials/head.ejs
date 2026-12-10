@@ -3,8 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= locals.title && title !== 'North West Live Music' ? `${title} · North West Live Music` : 'North West Live Music — gigs, bands, venues & gear' %></title>
-  <meta name="description" content="Gig listings, bands, venues, promoters, a gear marketplace and a community forum for the North West of England.">
+<%
+  // Link previews (WhatsApp, Facebook, X, iMessage…) and search engines. Pages can pass `meta`:
+  // { description, image (absolute URL), type, noindex }.
+  const m = locals.meta || {};
+  const site = locals.siteUrl || '';
+  const pageTitle = locals.title && title !== 'North West Live Music' ? `${title} · North West Live Music` : 'North West Live Music — gigs, bands, venues & gear';
+  const shareTitle = locals.title && title !== 'North West Live Music' ? title : 'North West Live Music';
+  const desc = String(m.description || 'Gig listings, bands, venues, promoters, a gear marketplace and a community forum for the North West of England.').replace(/\s+/g, ' ').trim().slice(0, 200);
+  const shareImage = m.image || `${site}/social.jpg`;
+  const pageUrl = `${site}${locals.path || '/'}`;
+%>
+  <title><%= pageTitle %></title>
+  <meta name="description" content="<%= desc %>">
+  <link rel="canonical" href="<%= pageUrl %>">
+  <% if (m.noindex) { %><meta name="robots" content="noindex"><% } %>
+  <meta property="og:site_name" content="North West Live Music">
+  <meta property="og:locale" content="en_GB">
+  <meta property="og:type" content="<%= m.type || 'website' %>">
+  <meta property="og:title" content="<%= shareTitle %>">
+  <meta property="og:description" content="<%= desc %>">
+  <meta property="og:url" content="<%= pageUrl %>">
+  <meta property="og:image" content="<%= shareImage %>">
+  <% if (!m.image) { %><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><% } %>
+  <meta property="og:image:alt" content="<%= m.imageAlt || shareTitle %>">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="<%= shareTitle %>">
+  <meta name="twitter:description" content="<%= desc %>">
+  <meta name="twitter:image" content="<%= shareImage %>">
+  <meta name="theme-color" content="#0e0f13">
+  <% if (m.jsonLd) { %><script type="application/ld+json"><%- JSON.stringify(m.jsonLd).replace(/</g, '\\u003c') %></script><% } %>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/css/style.css">
   <script src="/js/app.js" defer></script>
@@ -32,7 +60,7 @@
           </a>
           <details class="user-menu">
             <summary>
-              <span class="avatar avatar-sm" style="--h: <%= avatarHue(currentUser.id) %>"><%= initials(currentUser.display_name) %></span>
+              <%- include('avatar', { id: currentUser.id, name: currentUser.display_name, key: currentUser.avatar_key, size: 'sm' }) %>
               <span class="sr-only">Account menu</span>
             </summary>
             <div class="user-menu-panel">

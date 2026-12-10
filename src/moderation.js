@@ -1,6 +1,7 @@
 'use strict';
 
 const { get, run, tx } = require('./db');
+const { deleteUploads, uploadsOf } = require('./uploads');
 
 /**
  * Everything that can be reported. load() returns
@@ -11,13 +12,21 @@ const TARGETS = {
     label: 'Gig',
     load: (id) => get(`SELECT g.id, g.user_id, u.display_name AS owner, g.title, g.description AS excerpt, '/gigs/' || g.id AS url
       FROM gigs g JOIN users u ON u.id = g.user_id WHERE g.id = ?`, [id]),
-    remove: (id) => run('DELETE FROM gigs WHERE id = ?', [id]),
+    remove: async (id) => {
+      const row = await get('SELECT poster_key FROM gigs WHERE id = ?', [id]);
+      await run('DELETE FROM gigs WHERE id = ?', [id]);
+      if (row) await deleteUploads(row.poster_key);
+    },
   },
   listing: {
     label: 'Gear listing',
     load: (id) => get(`SELECT l.id, l.user_id, u.display_name AS owner, l.title, l.description AS excerpt, '/market/' || l.id AS url
       FROM listings l JOIN users u ON u.id = l.user_id WHERE l.id = ?`, [id]),
-    remove: (id) => run('DELETE FROM listings WHERE id = ?', [id]),
+    remove: async (id) => {
+      const row = await get('SELECT photos FROM listings WHERE id = ?', [id]);
+      await run('DELETE FROM listings WHERE id = ?', [id]);
+      if (row) await deleteUploads(row.photos);
+    },
   },
   board: {
     label: 'Connect board post',
@@ -57,6 +66,7 @@ const REASONS = {
 
 /** Ban a member: block log-in and end their sessions. Optionally delete everything they posted. */
 async function banUser(userId, { purge = false } = {}) {
+  const photos = purge ? await uploadsOf(userId) : [];
   await tx(async (db) => {
     await db.run('UPDATE users SET banned_at = COALESCE(banned_at, now()) WHERE id = ?', [userId]);
     await db.run('DELETE FROM sessions WHERE user_id = ?', [userId]);
@@ -68,8 +78,10 @@ async function banUser(userId, { purge = false } = {}) {
       await db.run('DELETE FROM forum_threads WHERE user_id = ?', [userId]);
       await db.run('DELETE FROM forum_posts WHERE user_id = ?', [userId]);
       await db.run('DELETE FROM messages WHERE sender_id = ?', [userId]);
+      await db.run("UPDATE users SET avatar_key = '' WHERE id = ?", [userId]);
     }
   });
+  await deleteUploads(photos);
 }
 
 module.exports = { TARGETS, REASONS, banUser };

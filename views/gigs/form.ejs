@@ -2,7 +2,7 @@
 <section class="wrap narrow page-pad">
   <h1><%= title %></h1>
   <%- include('../partials/errors') %>
-  <form method="post" action="<%= action %>" class="form card">
+  <form method="post" action="<%= action %>" class="form card" enctype="multipart/form-data">
     <input type="hidden" name="_csrf" value="<%= csrfToken %>">
     <div class="field">
       <label for="title">Gig title</label>
@@ -48,6 +48,7 @@
       <label for="ticket_url">Ticket link</label>
       <input id="ticket_url" name="ticket_url" type="url" value="<%= values.ticket_url || '' %>" placeholder="https://">
     </div>
+    <%- include('../partials/photo-field', { field: 'poster', label: 'Poster or photo', existing: photoList(values.poster_key), max: 1, hint: 'shown when the gig is shared' }) %>
     <button class="btn btn-lg" type="submit">Save gig</button>
   </form>
 </section>

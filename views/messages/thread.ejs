@@ -3,7 +3,7 @@
   <p class="crumbs"><a href="/messages">Messages</a> / <%= other.display_name %></p>
   <div class="chat card" data-chat data-other="<%= other.id %>" data-me="<%= currentUser.id %>">
     <header class="chat-head">
-      <span class="avatar" style="--h: <%= avatarHue(other.id) %>"><%= initials(other.display_name) %></span>
+      <%- include('../partials/avatar', { id: other.id, name: other.display_name, key: other.avatar_key }) %>
       <div>
         <a href="/u/<%= other.id %>"><strong><%= other.display_name %></strong></a>
         <p class="muted small"><%= ACCOUNT_TYPES[other.account_type] %><%= other.town ? ` · ${other.town}` : '' %></p>

@@ -50,6 +50,100 @@
     sync(false);
   });
 
+  // Photo pickers: preview, cap the count, and shrink photos in the browser before upload.
+  // Re-drawing on a canvas also drops the hidden location data phones add to photos.
+  const MAX_SIDE = 1600;
+  const canResize = typeof DataTransfer !== 'undefined' && !!document.createElement('canvas').toBlob;
+
+  function shrink(file) {
+    return new Promise((resolve) => {
+      if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return resolve(file);
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const scale = Math.min(1, MAX_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+        const w = Math.round(img.naturalWidth * scale);
+        const h = Math.round(img.naturalHeight * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        // PNGs may be logos with transparency: keep them PNG unless they are big.
+        const keepPng = file.type === 'image/png' && file.size < 1.5e6 && scale === 1;
+        if (!keepPng) { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, w, h); }
+        ctx.drawImage(img, 0, 0, w, h);
+        const type = keepPng ? 'image/png' : 'image/jpeg';
+        canvas.toBlob((blob) => {
+          if (!blob || (blob.size >= file.size && scale === 1 && type === file.type)) return resolve(file);
+          const name = file.name.replace(/\.[^.]+$/, '') + (type === 'image/png' ? '.png' : '.jpg');
+          resolve(new File([blob], name, { type, lastModified: Date.now() }));
+        }, type, 0.85);
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); resolve(file); };
+      img.src = url;
+    });
+  }
+
+  document.querySelectorAll('[data-photo-field]').forEach((box) => {
+    const input = box.querySelector('input[type=file]');
+    const preview = box.querySelector('.photo-preview');
+    const max = Number(box.dataset.max) || 1;
+    const removes = [...box.querySelectorAll('.photo-remove input')];
+    removes.forEach((cb) => cb.addEventListener('change', () => cb.closest('.photo-tile').classList.toggle('is-removed', cb.checked)));
+    const room = () => max === 1 ? 1 : max - (Number(box.dataset.existing) - removes.filter((cb) => cb.checked).length);
+
+    input.addEventListener('change', async () => {
+      preview.replaceChildren();
+      let files = [...input.files];
+      const limit = room();
+      let note = '';
+      if (files.length > limit) {
+        files = files.slice(0, Math.max(0, limit));
+        note = limit > 0 ? `Only ${limit} more photo${limit === 1 ? '' : 's'} fit, so the rest were left out.` : 'You already have the most photos allowed. Remove one first.';
+      }
+      if (canResize) {
+        box.classList.add('is-busy');
+        files = await Promise.all(files.map(shrink));
+        const dt = new DataTransfer();
+        files.forEach((f) => dt.items.add(f));
+        input.files = dt.files;
+        box.classList.remove('is-busy');
+      }
+      files.forEach((f) => {
+        const li = document.createElement('li');
+        li.className = 'photo-tile';
+        const img = document.createElement('img');
+        img.alt = '';
+        img.src = URL.createObjectURL(f);
+        const cap = document.createElement('span');
+        cap.className = 'photo-note';
+        cap.textContent = `New · ${Math.max(1, Math.round(f.size / 1024))} KB`;
+        li.append(img, cap);
+        preview.append(li);
+      });
+      if (note) {
+        const li = document.createElement('li');
+        li.className = 'photo-note';
+        li.textContent = note;
+        preview.append(li);
+      }
+    });
+  });
+
+  // Gear listing gallery: clicking a thumbnail shows it as the main photo.
+  const gallery = document.querySelector('[data-gallery]');
+  const mainImg = document.querySelector('[data-gallery-main] img');
+  if (gallery && mainImg) {
+    gallery.addEventListener('click', (e) => {
+      const link = e.target.closest('a');
+      if (!link) return;
+      e.preventDefault();
+      mainImg.src = link.href;
+      gallery.querySelectorAll('a').forEach((a) => a.setAttribute('aria-current', String(a === link)));
+    });
+  }
+
   // Live chat on /messages/:id — send without reload and poll for replies.
   const chat = document.querySelector('[data-chat]');
   if (!chat) return;
